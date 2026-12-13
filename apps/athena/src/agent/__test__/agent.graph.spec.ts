@@ -240,19 +240,30 @@ describe('plan graph', () => {
     expect(calls).toHaveLength(1);
   });
 
-  it('never chats when the user is changing an existing tool', async () => {
-    const { call } = fakeModel([
-      { understood: 'x', fit: 'chat', reason: 'Hello', questions: [] },
-      { title: 'T', summary: 'S' },
-    ]);
+  it('tells the user a requested change already exists instead of rebuilding the same tool', async () => {
+    const reason =
+      'Tapping a saved result already shows its details. What would you like different?';
+    const { call, calls } = fakeModel([{ understood: 'x', fit: 'chat', reason, questions: [] }]);
 
     const { outcome } = await planRun(call, {
-      prompt: 'hi',
+      prompt: 'tapping a saved result should show details',
       answers: [],
       base: { title: 'Loan', summary: 's', source: null, spec: null, tier: 'SPEC' } as never,
     });
 
-    expect(outcome.status).not.toBe('reply');
+    expect(outcome).toEqual({ status: 'reply', message: reason });
+    expect(calls).toHaveLength(1);
+  });
+
+  it('falls through to a plan when a chat reply has no text', async () => {
+    const { call } = fakeModel([
+      { understood: 'x', fit: 'chat', reason: '   ', questions: [] },
+      planReply,
+    ]);
+
+    const { outcome } = await planRun(call, { prompt: 'hi', answers: [], base: null });
+
+    expect(outcome.status).toBe('plan');
   });
 
   it('puts the user text in a data tag and tells the model it is data', async () => {

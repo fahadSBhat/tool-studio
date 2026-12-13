@@ -117,7 +117,7 @@ export const createPlanGraph = (call: JsonCaller) =>
         }
       }
       // A greeting or plain question is answered by this one call; nothing is planned or built.
-      if (intake.fit === 'chat' && !state.base && intake.reason.trim()) {
+      if (intake.fit === 'chat' && intake.reason.trim()) {
         return {
           intake,
           trace: ['understand: chat'],
