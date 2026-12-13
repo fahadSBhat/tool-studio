@@ -60,6 +60,7 @@ export const planSchema = z.object({
   features: z.array(z.string()),
   fields: z.array(z.string()),
   layout: z.string(),
+  sketch: z.string().default(''),
   assumptions: z.array(z.string()),
   outOfScope: z.array(z.string()),
 });

@@ -35,6 +35,8 @@ export const planSchema = z.object({
   features: z.array(z.string().max(120)).max(8).default([]),
   fields: z.array(z.string().max(80)).max(20).default([]),
   layout: z.string().max(240).default('Form with a result panel'),
+  // A small plain-text wireframe of the screen, plus a one-line flow. Shown in a monospace block.
+  sketch: z.string().max(1200).default(''),
   assumptions: z.array(z.string().max(200)).max(6).default([]),
   outOfScope: z.array(z.string().max(200)).max(6).default([]),
 });

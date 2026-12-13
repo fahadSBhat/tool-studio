@@ -20,6 +20,7 @@ export const CHAT_TEXT = {
   willDo: 'What it will do',
   fields: 'Fields',
   layout: 'Layout',
+  sketchLabel: 'Rough sketch of the screen and its flow',
   assumed: 'Assumed for you',
   previewAction: 'Preview',
   restore: 'Restore',

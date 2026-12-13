@@ -356,7 +356,15 @@ describe('build graph', () => {
     await runBuildGraph(call, {
       prompt: 'add a down payment',
       answers: [],
-      plan: { ...planReply, features: [], fields: [], layout: '', assumptions: [], outOfScope: [] },
+      plan: {
+        ...planReply,
+        features: [],
+        fields: [],
+        layout: '',
+        sketch: '',
+        assumptions: [],
+        outOfScope: [],
+      },
       base: loan,
     });
 
@@ -391,6 +399,23 @@ describe('plan graph: code tier', () => {
     expect(code.calls[1]?.system).toContain('ONE React component');
     expect(code.calls[1]?.system).not.toContain('What the engine can build');
     expect(spec.calls[1]?.system).toContain('What the engine can build');
+  });
+
+  it('carries the sketch to the plan card, and defaults to none', async () => {
+    const sketch =
+      '+------------+\n| [Weight  ] |\n| [Calculate]|\n+------------+\n\nEnter -> Result -> Save';
+    const withSketch = fakeModel([
+      { understood: 'x', fit: 'spec', questions: [] },
+      { ...planReply, sketch },
+    ]);
+    const without = fakeModel([{ understood: 'x', fit: 'spec', questions: [] }, planReply]);
+
+    const a = await planRun(withSketch.call, { prompt: 'bmi', answers: [], base: null });
+    const b = await planRun(without.call, { prompt: 'bmi', answers: [], base: null });
+
+    expect(a.outcome.status === 'plan' && a.outcome.plan.sketch).toBe(sketch);
+    expect(b.outcome.status === 'plan' && b.outcome.plan.sketch).toBe('');
+    expect(withSketch.calls[1]?.system).toContain('"sketch"');
   });
 
   it('keeps the spec tier for a spec request', async () => {

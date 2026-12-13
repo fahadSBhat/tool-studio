@@ -23,6 +23,8 @@ export type Plan = {
   features: string[];
   fields: string[];
   layout: string;
+  /** Plain-text wireframe and flow line from the planner; empty when there is none. */
+  sketch?: string;
   assumptions: string[];
   outOfScope: string[];
 };
