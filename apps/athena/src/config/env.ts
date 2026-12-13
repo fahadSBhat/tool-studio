@@ -70,6 +70,10 @@ export const baseEnvSchema = z.object({
   RESEND_API_KEY: z.string().min(1).optional(),
   RESEND_FROM: z.string().min(3).default('Tool Studio <no-reply@toolstudio.local>'),
 
+  /** Gemini Developer API key from aistudio.google.com/apikey. Unset until the agent is built. */
+  GOOGLE_GENERATIVE_AI_API_KEY: z.string().min(1).optional(),
+  GEMINI_MODEL: z.string().min(1).optional(),
+
   /** Bull Board (/api/bullmq) stays disabled until both are set. */
   BULL_BOARD_USER: z.string().min(1).optional(),
   BULL_BOARD_PASSWORD: z.string().min(12).optional(),

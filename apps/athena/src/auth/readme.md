@@ -5,9 +5,9 @@ There is no Google login.
 
 ## Tokens and cookies
 
-| Token   | Cookie (env name)           | Secret                 | Lifetime (env)              | Cookie path (env)                       |
-| ------- | --------------------------- | ---------------------- | --------------------------- | --------------------------------------- |
-| Access  | `ACCESS_TOKEN_COOKIE_NAME`  | `ACCESS_TOKEN_SECRET`  | `ACCESS_TOKEN_TTL_SECONDS`  | `/`                                     |
+| Token   | Cookie (env name)           | Secret                 | Lifetime (env)              | Cookie path (env)                        |
+| ------- | --------------------------- | ---------------------- | --------------------------- | ---------------------------------------- |
+| Access  | `ACCESS_TOKEN_COOKIE_NAME`  | `ACCESS_TOKEN_SECRET`  | `ACCESS_TOKEN_TTL_SECONDS`  | `/`                                      |
 | Refresh | `REFRESH_TOKEN_COOKIE_NAME` | `REFRESH_TOKEN_SECRET` | `REFRESH_TOKEN_TTL_SECONDS` | `AUTH_REFRESH_COOKIE_PATH` (default `/`) |
 
 - Each JWT carries `{ sub, type, v }`. `v` is `users.token_version`. A token whose `v` differs from the user's
@@ -29,21 +29,21 @@ Throttler, Auth (skipped for `@Public()`), UnProtected (account must be `ACTIVE`
 - `POST /auth/guest` creates a `users` row with `kind=GUEST`, no email, and sets both cookies. If a valid session
   cookie is present it reuses that user.
 - `POST /auth/verify-email` with a guest session claims that row: `UPDATE users SET email, kind='MEMBER',
-  claimed_at, token_version = token_version + 1`. `id` never changes, so everything the guest owns stays theirs.
+claimed_at, token_version = token_version + 1`. `id` never changes, so everything the guest owns stays theirs.
   Without a guest session it creates a new `MEMBER`.
 
 ## Routes (`/api/v1/auth`)
 
-| Route                                              | Notes                                                                        |
-| -------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `POST /guest`                                      | public, strict throttle                                                      |
-| `POST /signup` `{ email }`                         | stores nothing; emails an AES-256-GCM link valid 60 minutes; 409 if taken    |
-| `POST /verify-email/preview` / `POST /verify-email` | preview does not consume; verify creates or claims the member, sets cookies |
-| `POST /password` `{ password }`                    | session needed; first password only                                          |
-| `POST /login` `{ email, password }`                | argon2; unknown email costs the same time as a wrong password                |
-| `POST /otp/request` / `POST /otp/verify`           | TOTP (`otpauth`, 120 s step) per email; Redis lockout after 5 failures       |
-| `POST /forgot-password`, `/reset-password/preview`, `/reset-password` | single-use hashed tokens in `auth_tokens`, 1 hour             |
-| `POST /refresh`, `POST /logout`, `GET /me`         | `refresh` and `logout` are `@Public()`; `me` is `@Unprotected()`             |
+| Route                                                                 | Notes                                                                       |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `POST /guest`                                                         | public, strict throttle                                                     |
+| `POST /signup` `{ email }`                                            | stores nothing; emails an AES-256-GCM link valid 60 minutes; 409 if taken   |
+| `POST /verify-email/preview` / `POST /verify-email`                   | preview does not consume; verify creates or claims the member, sets cookies |
+| `POST /password` `{ password }`                                       | session needed; first password only                                         |
+| `POST /login` `{ email, password }`                                   | argon2; unknown email costs the same time as a wrong password               |
+| `POST /otp/request` / `POST /otp/verify`                              | TOTP (`otpauth`, 120 s step) per email; Redis lockout after 5 failures      |
+| `POST /forgot-password`, `/reset-password/preview`, `/reset-password` | single-use hashed tokens in `auth_tokens`, 1 hour                           |
+| `POST /refresh`, `POST /logout`, `GET /me`                            | `refresh` and `logout` are `@Public()`; `me` is `@Unprotected()`            |
 
 Credential routes use `AUTH_STRICT_THROTTLE` (10 per minute). Their 401 answers mean bad credentials, not an
 expired session, so the web HTTP client never refreshes or redirects on them.

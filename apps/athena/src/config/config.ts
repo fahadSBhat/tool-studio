@@ -68,6 +68,10 @@ export function buildEnvs(env: RawEnv) {
       apiKey: env.RESEND_API_KEY,
       from: env.RESEND_FROM,
     },
+    ai: {
+      apiKey: env.GOOGLE_GENERATIVE_AI_API_KEY,
+      model: env.GEMINI_MODEL,
+    },
     bullBoard: {
       user: env.BULL_BOARD_USER,
       password: env.BULL_BOARD_PASSWORD,

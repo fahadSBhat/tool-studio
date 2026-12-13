@@ -1,0 +1,67 @@
+export type Device = 'desktop' | 'tablet' | 'mobile';
+
+export type StudioView = 'chat' | 'preview';
+
+export type FlowStage = 'planning' | 'asking' | 'review' | 'building';
+
+export type Question = {
+  id: string;
+  question: string;
+  options: string[];
+};
+
+export type Answer = {
+  question: string;
+  answer: string;
+};
+
+export type Plan = {
+  title: string;
+  summary: string;
+  features: string[];
+  fields: string[];
+  layout: string;
+  assumptions: string[];
+  outOfScope: string[];
+};
+
+export type Version = {
+  number: number;
+  prompt: string;
+  plan: Plan;
+  createdAt: string;
+};
+
+export type Flow = {
+  prompt: string;
+  stage: FlowStage;
+  answers: Answer[];
+  questions: Question[];
+  plan?: Plan;
+  seconds: number;
+};
+
+export type StudioState = {
+  versions: Version[];
+  current: number | null;
+  flow: Flow | null;
+  device: Device;
+  view: StudioView;
+  reviewPlan: boolean;
+};
+
+export type StudioAction =
+  | { type: 'submit'; prompt: string }
+  | { type: 'tick' }
+  | { type: 'asked'; questions: Question[] }
+  | { type: 'answered'; answers: Answer[] }
+  | { type: 'planned'; plan: Plan }
+  | { type: 'approved' }
+  | { type: 'built'; version: Version }
+  | { type: 'cancel' }
+  | { type: 'preview'; number: number }
+  | { type: 'restore'; number: number; at: string }
+  | { type: 'reset' }
+  | { type: 'device'; device: Device }
+  | { type: 'view'; view: StudioView }
+  | { type: 'reviewPlan'; value: boolean };

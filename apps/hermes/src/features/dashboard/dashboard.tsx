@@ -21,6 +21,15 @@ export const Dashboard = () => {
           </CardDescription>
         </CardHeader>
       </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Build a tool</CardTitle>
+          <CardDescription>Describe a small tool and get a working one.</CardDescription>
+          <Button asChild className="w-fit">
+            <Link href={ROUTES.studio}>Open the studio</Link>
+          </Button>
+        </CardHeader>
+      </Card>
       {isGuest ? (
         <Card>
           <CardHeader>

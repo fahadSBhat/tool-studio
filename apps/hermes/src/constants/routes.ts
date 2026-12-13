@@ -8,6 +8,7 @@ export const ROUTES = {
   forgotPassword: '/forgot-password',
   resetPassword: '/reset-password',
   dashboard: '/dashboard',
+  studio: '/studio',
 } as const;
 
 export const UN_PROTECTED_ROUTES: string[] = [

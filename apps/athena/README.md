@@ -3,11 +3,11 @@
 The Tool Studio API: NestJS 12 on Fastify, Drizzle ORM on PostgreSQL, Redis, BullMQ.
 One codebase, three processes:
 
-| Process | Entry point          | Dev command       | What it does                      |
-| ------- | -------------------- | ----------------- | --------------------------------- |
-| API     | `src/main.ts`        | `pnpm dev`        | HTTP server, `/api/v1/...` routes |
-| Worker  | `src/worker.main.ts` | `pnpm dev:worker` | Consumes BullMQ jobs (email and OTP)      |
-| Cron    | `src/cron.main.ts`   | `pnpm dev:cron`   | Runs scheduled tasks (none yet)   |
+| Process | Entry point          | Dev command       | What it does                         |
+| ------- | -------------------- | ----------------- | ------------------------------------ |
+| API     | `src/main.ts`        | `pnpm dev`        | HTTP server, `/api/v1/...` routes    |
+| Worker  | `src/worker.main.ts` | `pnpm dev:worker` | Consumes BullMQ jobs (email and OTP) |
+| Cron    | `src/cron.main.ts`   | `pnpm dev:cron`   | Runs scheduled tasks (none yet)      |
 
 ## Getting started
 

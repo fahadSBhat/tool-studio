@@ -1,2 +1,24 @@
 export { VerifiedIcon } from './icons/verified';
-export { SearchIcon, MessageIcon, UserIcon, CloseIcon, PlusIcon } from './icons/lucide';
+export {
+  CheckIcon,
+  ChevronDownIcon,
+  CloseIcon,
+  CopyIcon,
+  EyeIcon,
+  GridIcon,
+  LinkIcon,
+  LockIcon,
+  MessageIcon,
+  MonitorIcon,
+  PhoneIcon,
+  PlusIcon,
+  RefreshIcon,
+  SearchIcon,
+  SendIcon,
+  ShareIcon,
+  SparklesIcon,
+  SpinnerIcon,
+  TabletIcon,
+  UndoIcon,
+  UserIcon,
+} from './icons/lucide';

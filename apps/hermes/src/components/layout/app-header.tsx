@@ -14,6 +14,9 @@ export const AppHeader = () => (
         <Link href={ROUTES.dashboard} className="hover:text-foreground">
           Dashboard
         </Link>
+        <Link href={ROUTES.studio} className="hover:text-foreground">
+          Studio
+        </Link>
         <ThemeToggle />
         <LogoutButton />
       </nav>
