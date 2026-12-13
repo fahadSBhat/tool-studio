@@ -15,6 +15,9 @@ export const wantsToStop = (prompt: string, answers: Answer[]): boolean => {
   return STOP_PHRASE.test(prompt) || (last ? STOP_PHRASE.test(last.answer) : false);
 };
 
+/** A question about how the tool should look, whoever wrote it. */
+const STYLE_QUESTION = /style|look|feel/i;
+
 export type IntakeDecision = {
   tier: Tier | null;
   outcome: PlanOutcome | null;
@@ -51,6 +54,9 @@ export const decideIntake = ({
   let questions = wantsToStop(prompt, answers)
     ? []
     : intake.questions.filter((entry) => !asked.has(entry.question.trim().toLowerCase()));
+  // The model is told not to ask about style, and sometimes does anyway. With a style already chosen, no
+  // question about it is worth asking, whoever wrote it.
+  if (style) questions = questions.filter((entry) => !STYLE_QUESTION.test(entry.question));
 
   // Anything with its own interface gets a visual style choice, unless the user already named one in this
   // request or chose one earlier: a style is set once, then remembered.
@@ -59,7 +65,7 @@ export const decideIntake = ({
     const named = STYLE_PRESETS.some((preset) =>
       prompt.toLowerCase().includes(preset.name.toLowerCase()),
     );
-    const styleAsked = questions.some((entry) => /style|look|feel/i.test(entry.question));
+    const styleAsked = questions.some((entry) => STYLE_QUESTION.test(entry.question));
     if (!named && !styleAsked && !wantsToStop(prompt, answers)) {
       questions = [
         ...questions.slice(0, 2),

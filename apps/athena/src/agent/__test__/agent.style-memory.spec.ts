@@ -62,6 +62,54 @@ describe('a remembered style', () => {
       expect(decision.outcome).toBeNull();
       expect(decision.tier).toBe('CODE');
     });
+
+    describe('when the model asks about style on its own', () => {
+      const ownQuestion = {
+        id: 'display',
+        question: 'What style of stopwatch display do you prefer?',
+        options: ['Digital clock style', 'Large bold timer'],
+      };
+      const other = { id: 'laps', question: 'Should it record lap times?', options: ['Yes', 'No'] };
+      const decideWith = (style: (typeof STYLE_NAMES)[number] | null) =>
+        decideIntake({
+          intake: intakeOf({ ...codeIntake, questions: [ownQuestion, other] }),
+          prompt: 'a stopwatch',
+          answers: [],
+          base: null,
+          codeEnabled: true,
+          style,
+        });
+
+      it('drops that question once a style is remembered, and keeps the other questions', () => {
+        expect(decideWith('Creative').outcome).toMatchObject({
+          status: 'questions',
+          questions: [{ id: 'laps' }],
+        });
+      });
+
+      it('goes straight to the plan when the only question was about style', () => {
+        const decision = decideIntake({
+          intake: intakeOf({ ...codeIntake, questions: [ownQuestion] }),
+          prompt: 'a stopwatch',
+          answers: [],
+          base: null,
+          codeEnabled: true,
+          style: 'Creative',
+        });
+
+        expect(decision.outcome).toBeNull();
+        expect(decision.tier).toBe('CODE');
+      });
+
+      it('leaves the model question alone when no style is remembered', () => {
+        const outcome = decideWith(null).outcome;
+
+        expect(outcome).toMatchObject({ status: 'questions' });
+        expect(
+          outcome?.status === 'questions' && outcome.questions.map((question) => question.id),
+        ).toEqual(['display', 'laps']);
+      });
+    });
   });
 
   describe('LangGraph planner', () => {

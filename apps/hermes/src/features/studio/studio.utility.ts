@@ -1,7 +1,9 @@
 import type { CodeManifest, ToolSpec } from '@studio/daedalus';
 
 import type { CompareResponse, ToolWithVersion } from '@/schemas/tool';
-import type { Engine, Plan, RunMetrics, Version } from '@/types/studio';
+import type { Answer, Engine, Plan, RunMetrics, StyleName, Version } from '@/types/studio';
+
+import { STYLE_NAMES, STYLE_STORAGE_KEY } from './studio.constants';
 
 /** The plan card is a readable summary of the real spec the server saved. */
 export const planFromSpec = (spec: ToolSpec): Plan => ({
@@ -78,6 +80,42 @@ export const comparisonFromApi = ({
     }
   }
   return { versions, failed };
+};
+
+const isStyleName = (value: unknown): value is StyleName =>
+  typeof value === 'string' && (STYLE_NAMES as readonly string[]).includes(value);
+
+/** The style remembered in this browser, or null. Storage can be blocked, so this never throws. */
+export const readStoredStyle = (): StyleName | null => {
+  try {
+    const value = window.localStorage.getItem(STYLE_STORAGE_KEY);
+    return isStyleName(value) ? value : null;
+  } catch {
+    return null;
+  }
+};
+
+export const writeStoredStyle = (style: StyleName | null) => {
+  try {
+    if (style) window.localStorage.setItem(STYLE_STORAGE_KEY, style);
+    else window.localStorage.removeItem(STYLE_STORAGE_KEY);
+  } catch {
+    // The choice then lasts only until the page is closed, which is fine.
+  }
+};
+
+/**
+ * The style the user picked when the planner asked, found in their answers: the option text starts with
+ * the style's name ("Modern — clean and calm, ..."). Null when none of the answers is a style.
+ */
+export const styleFromAnswers = (answers: Answer[]): StyleName | null => {
+  for (const entry of answers) {
+    if (!/style|look|feel/i.test(entry.question)) continue;
+    const text = entry.answer.trim().toLowerCase();
+    const found = STYLE_NAMES.find((name) => text.startsWith(name.toLowerCase()));
+    if (found) return found;
+  }
+  return null;
 };
 
 export const ENGINE_LABELS: Record<Engine, string> = {

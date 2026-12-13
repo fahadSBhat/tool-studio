@@ -13,7 +13,7 @@ import { STUDIO_TEXT } from './studio.constants';
 import { useStudioFlow } from './studio.hooks';
 
 export const Studio = () => {
-  const { state, dispatch, answer, restore, keep } = useStudioFlow();
+  const { state, dispatch, answer, restore, keep, chooseStyle } = useStudioFlow();
   const [shareOpen, setShareOpen] = useState(false);
   const version = state.versions.find((entry) => entry.number === state.current);
 
@@ -46,6 +46,7 @@ export const Studio = () => {
           dispatch={dispatch}
           onAnswer={answer}
           onRestore={restore}
+          onStyle={chooseStyle}
           active={state.view === 'chat'}
         />
         <StudioPreview
