@@ -13,3 +13,6 @@ coverage
 .DS_Store
 *.log
 apps/*/AGENTS.md
+
+# Agent eval reports are local; the committed baseline lives in apps/athena/evals/BASELINE.md
+apps/athena/evals/reports/

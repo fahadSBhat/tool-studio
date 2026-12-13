@@ -19,6 +19,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { FieldControl } from './tool-renderer.components';
 import { AUTO_SAVE_DELAY_MS, RENDERER_TEXT } from './tool-renderer.constants';
 import { useDeleteRecord, useRecords, useSaveRecord } from './tool-renderer.query';
+import { recordDetails } from './tool-renderer.utility';
 
 const extraDefaults = (spec: ToolSpec): Values =>
   Object.fromEntries(spec.store.extra.map((field) => [field.key, field.default]));
@@ -31,6 +32,7 @@ export const ToolRenderer = ({ spec, toolId }: { spec: ToolSpec; toolId: string 
   const stores = spec.store.mode !== 'off' && toolId !== null;
   const outputs = useMemo(() => outputsOf(spec, evaluateSpec(spec, values)), [spec, values]);
 
+  const [open, setOpen] = useState<string | null>(null);
   const records = useRecords(toolId ?? '', stores);
   const save = useSaveRecord(toolId ?? '');
   const remove = useDeleteRecord(toolId ?? '');
@@ -149,16 +151,48 @@ export const ToolRenderer = ({ spec, toolId }: { spec: ToolSpec; toolId: string 
                   const saved = (record.data.outputs ?? {}) as Record<string, number | null>;
                   return (
                     <li key={record.id} className="flex items-start justify-between gap-3 py-2">
-                      <div className="min-w-0 text-sm">
-                        <div className="font-medium">
-                          {spec.display
-                            .slice(0, 2)
-                            .map((entry) => formatValue(saved[entry.key], entry))
-                            .join(' · ')}
-                        </div>
-                        <div className="text-muted-foreground text-xs">
-                          {`${record.authorName} · ${readable(record.createdAt)} · v${record.versionNumber}`}
-                        </div>
+                      <div className="min-w-0 flex-1 text-sm">
+                        <button
+                          type="button"
+                          aria-expanded={open === record.id}
+                          aria-controls={`record-${record.id}`}
+                          title={
+                            open === record.id
+                              ? RENDERER_TEXT.hideDetails
+                              : RENDERER_TEXT.showDetails
+                          }
+                          onClick={() => setOpen(open === record.id ? null : record.id)}
+                          className="focus-visible:ring-ring hover:bg-muted/50 -mx-2 block w-[calc(100%+1rem)] rounded-md px-2 py-1 text-left focus-visible:ring-2 focus-visible:outline-none"
+                        >
+                          <span className="block font-medium">
+                            {spec.display
+                              .slice(0, 2)
+                              .map((entry) => formatValue(saved[entry.key], entry))
+                              .join(' · ')}
+                          </span>
+                          <span className="text-muted-foreground block text-xs">
+                            {`${record.authorName} · ${readable(record.createdAt)} · v${record.versionNumber}`}
+                          </span>
+                        </button>
+                        {open === record.id ? (
+                          <div id={`record-${record.id}`} className="mt-2 space-y-3">
+                            {recordDetails(spec, record.data).map((group) => (
+                              <div key={group.title}>
+                                <div className="text-muted-foreground mb-1 text-xs font-medium tracking-wider uppercase">
+                                  {group.title}
+                                </div>
+                                <dl className="space-y-1">
+                                  {group.rows.map((row) => (
+                                    <div key={row.label} className="flex justify-between gap-3">
+                                      <dt className="text-muted-foreground">{row.label}</dt>
+                                      <dd className="text-right tabular-nums">{row.value}</dd>
+                                    </div>
+                                  ))}
+                                </dl>
+                              </div>
+                            ))}
+                          </div>
+                        ) : null}
                       </div>
                       <Button
                         variant="ghost"

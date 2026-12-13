@@ -1,4 +1,4 @@
-import { toolSpecSchema } from '@studio/daedalus';
+import { codeManifestSchema, toolSpecSchema } from '@studio/daedalus';
 import { z } from 'zod';
 
 export const toolSchema = z.object({
@@ -8,15 +8,25 @@ export const toolSchema = z.object({
   storeMode: z.string(),
 });
 
-export const toolVersionSchema = z.object({
+const versionBase = {
   number: z.number(),
   prompt: z.string(),
-  spec: toolSpecSchema,
   changeSummary: z.string().nullable(),
   restoredFrom: z.number().nullable(),
   createdAt: z.string(),
-});
+};
 
+/** A version is either a spec the app draws or a compiled custom component run in the sandbox. */
+export const toolVersionSchema = z.discriminatedUnion('kind', [
+  z.object({ ...versionBase, kind: z.literal('SPEC'), spec: toolSpecSchema }),
+  z.object({
+    ...versionBase,
+    kind: z.literal('CODE'),
+    source: z.string(),
+    compiled: z.string(),
+    manifest: codeManifestSchema,
+  }),
+]);
 /** Create, refine and restore all answer with the tool and the version they just made. */
 export const toolWithVersionSchema = z.object({
   tool: toolSchema,
@@ -33,6 +43,8 @@ export const toolRecordSchema = z.object({
 
 export const toolRecordListSchema = z.object({ items: z.array(toolRecordSchema) });
 
+export const runtimeSchema = z.object({ js: z.string(), hash: z.string() });
+
 export type ToolWithVersion = z.output<typeof toolWithVersionSchema>;
 export type ToolRecord = z.output<typeof toolRecordSchema>;
 
@@ -48,6 +60,8 @@ export const planSchema = z.object({
   features: z.array(z.string()),
   fields: z.array(z.string()),
   layout: z.string(),
+  sketch: z.string().default(''),
+  diagram: z.string().default(''),
   assumptions: z.array(z.string()),
   outOfScope: z.array(z.string()),
 });
@@ -55,8 +69,9 @@ export const planSchema = z.object({
 /** The planner either needs answers, cannot build the request, or returns the plan to approve. */
 export const planOutcomeSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('questions'), questions: z.array(questionSchema) }),
-  z.object({ status: z.literal('plan'), plan: planSchema }),
+  z.object({ status: z.literal('plan'), tier: z.enum(['SPEC', 'CODE']), plan: planSchema }),
   z.object({ status: z.literal('unsupported'), message: z.string() }),
+  z.object({ status: z.literal('reply'), message: z.string() }),
 ]);
 
 export type PlanOutcome = z.output<typeof planOutcomeSchema>;

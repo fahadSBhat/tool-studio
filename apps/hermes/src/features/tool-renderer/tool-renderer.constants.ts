@@ -11,6 +11,12 @@ export const RENDERER_TEXT = {
   delete: 'Delete saved result',
   on: 'On',
   off: 'Off',
+  yes: 'Yes',
+  no: 'No',
+  noValue: 'Not set',
+  notes: 'Notes',
+  showDetails: 'Show details',
+  hideDetails: 'Hide details',
 } as const;
 
 export const AUTO_SAVE_DELAY_MS = 2000;

@@ -6,7 +6,7 @@ import { MODEL_TIMEOUT_MS } from './agent.constants';
 import type { ModelTier } from './agent.constants';
 
 const TEMPERATURE: Record<ModelTier, number> = { fast: 0.3, strong: 0.2 };
-const MAX_OUTPUT_TOKENS = 8192;
+const MAX_OUTPUT_TOKENS = 16_384;
 
 const FENCE = /^```(?:json)?\s*([\s\S]*?)\s*```$/i;
 
