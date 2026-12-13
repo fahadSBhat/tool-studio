@@ -77,7 +77,9 @@ Other fields:
 ${codeEnabled ? '- When "fit" is "code" and the tool has its own interface or is a page, ALWAYS ask what kind it is when that is not obvious (for example for "a page": a landing page, a portfolio, a menu, a pricing page, an event page) and who or what it is for. The visual style question is added for you, so do not ask about style yourself.' : ''}
 - "understood": one sentence restating what they want.
 
-Respond with ONLY JSON: {"understood": string, "fit": "spec"|"code"|"unsupported"|"chat", "reason": string, "questions": [{"id": string, "question": string, "options": string[]}]}`;
+- "scope": only matters when the user is CHANGING an existing tool. Use "small" for a tweak (a label, a field, a colour, one more feature). Use "rewrite" when the request is really a different tool or a big redesign (for example the existing tool is a landing page and they ask for a project planner). For "rewrite", ask the same clarifying questions you would for a brand new tool.
+
+Respond with ONLY JSON: {"understood": string, "fit": "spec"|"code"|"unsupported"|"chat", "scope": "small"|"rewrite", "reason": string, "questions": [{"id": string, "question": string, "options": string[]}]}`;
 export const intakeUser = (prompt: string, answers: Answer[], base: Base | null) =>
   [
     base ? 'The user wants to CHANGE the existing tool below.' : 'The user wants a NEW tool.',
@@ -221,7 +223,7 @@ export const codeBuildUser = (
       : 'Build a new tool.',
     `<request>\n${prompt}\n</request>`,
     answersToText(answers),
-    base?.tier === 'CODE'
+    base?.tier === 'CODE' && !pickedStyle(answers)
       ? ''
       : `Visual style to follow: ${(pickedStyle(answers) ?? STYLE_PRESETS[0]!).guidance}`,
     plan ? `Approved plan: ${JSON.stringify(plan)}` : '',
