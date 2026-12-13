@@ -1,5 +1,6 @@
 'use client';
 
+import { Alert, AlertDescription } from '@studio/iris/components/alert';
 import { Button } from '@studio/iris/components/button';
 import { Checkbox } from '@studio/iris/components/checkbox';
 import { Input } from '@studio/iris/components/input';
@@ -17,7 +18,7 @@ import {
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
 
 import { SUGGESTIONS } from '@/features/studio/studio.suggestions';
-import type { Answer, Plan, Question, Version } from '@/types/studio';
+import type { Answer, Plan, Question, Tier, Version } from '@/types/studio';
 
 import { CHAT_TEXT, COMPOSER_MAX_LENGTH } from './studio-chat.constants';
 
@@ -284,10 +285,12 @@ export const QuestionsCard = ({
 
 export const PlanCard = ({
   plan,
+  tier,
   onBuild,
   onCancel,
 }: {
   plan: Plan;
+  tier?: Tier;
   onBuild: () => void;
   onCancel: () => void;
 }) => (
@@ -297,6 +300,11 @@ export const PlanCard = ({
       <span className="text-sm font-medium">{`${CHAT_TEXT.planTitle} ${plan.title}`}</span>
     </div>
     <PlanBody plan={plan} />
+    {tier === 'CODE' ? (
+      <Alert className="mt-3">
+        <AlertDescription>{CHAT_TEXT.codeNotice}</AlertDescription>
+      </Alert>
+    ) : null}
     <div className="mt-4 flex flex-wrap items-center gap-2">
       <Button size="sm" onClick={onBuild}>
         {CHAT_TEXT.build}

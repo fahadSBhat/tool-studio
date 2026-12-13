@@ -1,4 +1,4 @@
-import type { ToolSpec } from '@studio/daedalus';
+import type { CodeManifest, ToolSpec } from '@studio/daedalus';
 
 export type Device = 'desktop' | 'tablet' | 'mobile';
 
@@ -27,20 +27,26 @@ export type Plan = {
   outOfScope: string[];
 };
 
-export type Version = {
+export type Tier = 'SPEC' | 'CODE';
+
+type VersionBase = {
   number: number;
   prompt: string;
   plan: Plan;
-  spec: ToolSpec;
   createdAt: string;
 };
 
+export type Version =
+  | (VersionBase & { kind: 'SPEC'; spec: ToolSpec })
+  | (VersionBase & { kind: 'CODE'; compiled: string; manifest: CodeManifest });
 export type Flow = {
   prompt: string;
   stage: FlowStage;
   answers: Answer[];
   questions: Question[];
   plan?: Plan;
+  /** What the planner decided to build: a form-and-result tool or custom code. */
+  tier?: Tier;
   seconds: number;
 };
 
@@ -60,7 +66,7 @@ export type StudioAction =
   | { type: 'tick' }
   | { type: 'asked'; questions: Question[] }
   | { type: 'answered'; answers: Answer[] }
-  | { type: 'planned'; plan: Plan }
+  | { type: 'planned'; plan: Plan; tier: Tier }
   | { type: 'approved' }
   | { type: 'built'; version: Version; toolId: string }
   | { type: 'failed'; message: string }

@@ -1,3 +1,4 @@
+import type { CodeManifest, ToolSpec } from '@studio/daedalus';
 import { z } from 'zod';
 import { MAX_ANSWER_LENGTH, MAX_ANSWERS, MAX_QUESTIONS } from './agent.constants';
 
@@ -18,7 +19,7 @@ export type Question = z.output<typeof questionSchema>;
 /** What the intake step returns. `fit` is decided by the model but checked against the capability list. */
 export const intakeSchema = z.object({
   understood: z.string().max(400),
-  fit: z.enum(['spec', 'unsupported']),
+  fit: z.enum(['spec', 'code', 'unsupported']),
   reason: z.string().max(300).default(''),
   questions: z.array(questionSchema).max(MAX_QUESTIONS).default([]),
 });
@@ -36,7 +37,15 @@ export const planSchema = z.object({
 });
 export type Plan = z.output<typeof planSchema>;
 
+/** SPEC is a form-and-result tool the engine draws. CODE is a custom React component run in a sandbox. */
+export const tierSchema = z.enum(['SPEC', 'CODE']);
+export type Tier = z.output<typeof tierSchema>;
+
 export type PlanOutcome =
   | { status: 'questions'; questions: Question[] }
-  | { status: 'plan'; plan: Plan }
+  | { status: 'plan'; tier: Tier; plan: Plan }
   | { status: 'unsupported'; message: string };
+
+/** The tool being changed, when the user is refining rather than creating. */
+export type Base =
+  { tier: 'SPEC'; spec: ToolSpec } | { tier: 'CODE'; source: string; manifest: CodeManifest };

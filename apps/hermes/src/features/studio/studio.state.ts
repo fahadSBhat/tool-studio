@@ -46,7 +46,16 @@ export const studioReducer = (state: StudioState, action: StudioAction): StudioS
         : state;
     case 'planned':
       return state.flow
-        ? { ...state, flow: { ...state.flow, stage: 'review', plan: action.plan, seconds: 0 } }
+        ? {
+            ...state,
+            flow: {
+              ...state.flow,
+              stage: 'review',
+              plan: action.plan,
+              tier: action.tier,
+              seconds: 0,
+            },
+          }
         : state;
     case 'approved':
       return state.flow

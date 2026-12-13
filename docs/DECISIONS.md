@@ -19,3 +19,8 @@ Append-only. Entries live in `docs/decisions/<module>.md`, numbered globally and
 | 013 | tools   | Tool agent is two LangGraph graphs; template generator removed         | 2026-12-13 |
 | 014 | tools   | Gemini model ids in `infra_settings`, key in the environment           | 2026-12-13 |
 | 015 | tools   | Planner states what saving means and prefers simpler builds            | 2026-12-13 |
+| 016 | tools   | Custom tools are React TSX compiled with esbuild, not single-file HTML | 2026-12-13 |
+| 017 | tools   | Code tools run in a locked iframe behind a validated bridge            | 2026-12-13 |
+| 018 | tools   | Saved records private per user and tool, with write guardrails         | 2026-12-13 |
+| 019 | tools   | Code builds use the fast model                                         | 2026-12-13 |
+| 020 | tools   | Agent evals use an LLM as judge with a fixed pass rule                 | 2026-12-13 |

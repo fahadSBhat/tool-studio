@@ -10,6 +10,8 @@ export const CHAT_TEXT = {
   questionsHint: 'Pick an option or type your own answer. Or let me choose for you.',
   answerPlaceholder: 'Type your answer...',
   dismissError: 'Dismiss error',
+  codeNotice:
+    'This needs custom code. It runs in a sandbox with no network access and cannot be checked or fixed automatically like a form tool. Anything it saves stays private to you and to this tool.',
   continue: 'Continue',
   delegate: 'You choose for me',
   cancel: 'Cancel',

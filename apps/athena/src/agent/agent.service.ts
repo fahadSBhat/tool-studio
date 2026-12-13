@@ -12,9 +12,9 @@ import { ConfigService } from '@nestjs/config';
 import { z } from 'zod';
 import type { Envs } from '../config/config';
 import { InfraSettingsService } from '../infra-settings/infra-settings.service';
-import { AGENT_CALLER, AI_MODELS_SETTING_KEY } from './agent.constants';
-import { AgentJsonError, runBuildGraph, runPlanGraph } from './agent.graph';
-import type { BuildRun, JsonCaller, PlanRun } from './agent.graph';
+import { AGENT_CALLER, AI_MODELS_SETTING_KEY, CODE_TIER_SETTING_KEY } from './agent.constants';
+import { AgentJsonError, runBuildGraph, runCodeBuildGraph, runPlanGraph } from './agent.graph';
+import type { BuildRun, CodeBuildRun, CodeResult, JsonCaller, PlanRun } from './agent.graph';
 import { createGeminiCaller } from './agent.model';
 import type { ModelIds } from './agent.model';
 
@@ -39,8 +39,10 @@ export class AgentService {
     @Optional() @Inject(AGENT_CALLER) private readonly callOverride?: JsonCaller,
   ) {}
 
-  async plan(input: PlanRun) {
-    return this.guard('plan', async () => runPlanGraph(await this.caller(), input));
+  async plan(input: Omit<PlanRun, 'codeEnabled'>) {
+    return this.guard('plan', async () =>
+      runPlanGraph(await this.caller(), { ...input, codeEnabled: await this.codeTierEnabled() }),
+    );
   }
 
   async build(input: BuildRun): Promise<{ spec: ToolSpec; repairs: number; trace: string[] }> {
@@ -55,6 +57,34 @@ export class AgentService {
       });
     }
     return { spec: result.spec, repairs: result.repairs, trace: result.trace };
+  }
+
+  async buildCode(input: CodeBuildRun): Promise<CodeResult & { repairs: number; trace: string[] }> {
+    if (!(await this.codeTierEnabled())) {
+      throw new ServiceUnavailableException('Custom code tools are switched off right now.');
+    }
+    const result = await this.guard('buildCode', async () =>
+      runCodeBuildGraph(await this.caller(), input),
+    );
+    if (!result.result) {
+      this.logger.warn(`code build failed checks after ${result.repairs} repair(s)`);
+      throw new UnprocessableEntityException({
+        statusCode: 422,
+        error: 'Unprocessable Entity',
+        message:
+          'The assistant could not build a working tool from that request. Try rewording it.',
+        issues: result.issues.slice(0, 5),
+      });
+    }
+    return { ...result.result, repairs: result.repairs, trace: result.trace };
+  }
+
+  /** Custom code is on unless an admin sets `tools.codeTierEnabled` to false. */
+  async codeTierEnabled(): Promise<boolean> {
+    const stored = (await this.infraSettings.findValuesByKeys([CODE_TIER_SETTING_KEY]))[
+      CODE_TIER_SETTING_KEY
+    ];
+    return stored !== false;
   }
 
   /** Model ids come from `infra_settings` (key `ai.models`), with GEMINI_MODEL as a one-model fallback. */
