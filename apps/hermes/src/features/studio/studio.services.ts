@@ -1,17 +1,41 @@
 import { z } from 'zod';
 
-import { toolRecordListSchema, toolRecordSchema, toolWithVersionSchema } from '@/schemas/tool';
+import {
+  planOutcomeSchema,
+  runtimeSchema,
+  toolRecordListSchema,
+  toolRecordSchema,
+  toolWithVersionSchema,
+} from '@/schemas/tool';
 import { http } from '@/services/http';
+import type { Answer, Plan, Tier } from '@/types/studio';
 
 import { API_ENDPOINTS } from './studio.constants';
 
-export const createTool = (prompt: string) =>
-  http.post({ url: API_ENDPOINTS.TOOLS, data: { prompt }, responseSchema: toolWithVersionSchema });
+export const planTool = (prompt: string, answers: Answer[], toolId: string | null) =>
+  http.post({
+    url: `${API_ENDPOINTS.TOOLS}/plan`,
+    data: { prompt, answers, ...(toolId ? { toolId } : {}) },
+    responseSchema: planOutcomeSchema,
+  });
 
-export const refineTool = (toolId: string, prompt: string) =>
+export const createTool = (prompt: string, answers: Answer[], plan: Plan | undefined, tier: Tier) =>
+  http.post({
+    url: API_ENDPOINTS.TOOLS,
+    data: { prompt, answers, plan, tier },
+    responseSchema: toolWithVersionSchema,
+  });
+
+export const refineTool = (
+  toolId: string,
+  prompt: string,
+  answers: Answer[],
+  plan: Plan | undefined,
+  tier: Tier,
+) =>
   http.post({
     url: `${API_ENDPOINTS.TOOLS}/${toolId}/refine`,
-    data: { prompt },
+    data: { prompt, answers, plan, tier },
     responseSchema: toolWithVersionSchema,
   });
 
@@ -32,6 +56,18 @@ export const saveRecord = (toolId: string, body: SaveRecordInput) =>
     data: body,
     responseSchema: toolRecordSchema,
   });
+
+/** Custom code tools save one flat record; the server checks it against the tool's manifest. */
+export const saveCodeRecord = (toolId: string, data: Record<string, unknown>) =>
+  http.post({
+    url: `${API_ENDPOINTS.TOOLS}/${toolId}/records`,
+    data: { data },
+    responseSchema: toolRecordSchema,
+  });
+
+/** React, bundled once on the server, that every sandboxed tool page loads. */
+export const getRuntime = () =>
+  http.get({ url: `${API_ENDPOINTS.TOOLS}/runtime`, responseSchema: runtimeSchema });
 
 export const listRecords = (toolId: string) =>
   http.get({

@@ -1,63 +1,120 @@
 import {
   clampValue,
+  codeManifestSchema,
   evaluateSpec,
   numericInputs,
   outputsOf,
+  validateCodeRecord,
   verifySpec,
+  type CodeManifest,
   type ToolSpec,
   type Values,
 } from '@studio/daedalus';
 import {
   BadRequestException,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Injectable,
   Logger,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { and, count, desc, eq, isNull, ne } from 'drizzle-orm';
+import { and, count, desc, eq, gte, isNull, ne } from 'drizzle-orm';
+import type { Base } from '../agent/agent.schemas';
+import { AgentService } from '../agent/agent.service';
 import { DatabaseService } from '../database/database.service';
 import { handleDatabaseError } from '../exceptions';
 import type { AuthUser } from '../user/user.types';
 import {
+  MAX_BUILDS_PER_DAY_GUEST,
+  MAX_BUILDS_PER_DAY_MEMBER,
   MAX_RECORDS_PER_AUTHOR_PER_TOOL,
+  MAX_RECORD_WRITES_PER_MINUTE,
   MAX_TOOLS_GUEST,
   MAX_TOOLS_MEMBER,
 } from './tool.constants';
-import type { CreateRecordDto, ListRecordsQuery } from './tool.dto';
+import type { BuildToolDto, CreateRecordDto, ListRecordsQuery, PlanToolDto } from './tool.dto';
 import { toolRecords, toolVersions, tools } from './tool.entity';
 import type { Tool, ToolVersion } from './tool.entity';
-import { TemplateGenerator, authorNameOf, diffSummary } from './tool.utility';
-import type { ToolGenerator } from './tool.utility';
+import { authorNameOf, diffSummary } from './tool.utility';
 
-const NO_MATCH =
-  'No template matches that request yet. Try a loan, investment, tip split, BMI, discount or savings-goal tool, or connect Gemini to build custom tools.';
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
+
+/** Everything a new version stores, whichever kind it is. */
+type VersionContent =
+  | { kind: 'SPEC'; spec: ToolSpec }
+  | { kind: 'CODE'; source: string; compiled: string; manifest: CodeManifest };
+
+type NewVersion = VersionContent & {
+  prompt: string;
+  summary: string;
+  generator: string;
+  restoredFrom?: number;
+};
+
+const headline = (content: VersionContent) =>
+  content.kind === 'SPEC'
+    ? {
+        title: content.spec.title,
+        tagline: content.spec.tagline ?? null,
+        category: content.spec.category,
+        storeMode: content.spec.store.mode,
+      }
+    : {
+        title: content.manifest.title,
+        tagline: content.manifest.tagline ?? null,
+        category: content.manifest.category,
+        storeMode: content.manifest.storage ? 'manual' : 'off',
+      };
+
+const versionValues = (content: VersionContent) =>
+  content.kind === 'SPEC'
+    ? { kind: 'SPEC' as const, spec: content.spec, source: null, compiled: null, manifest: null }
+    : {
+        kind: 'CODE' as const,
+        spec: null,
+        source: content.source,
+        compiled: content.compiled,
+        manifest: content.manifest,
+      };
+
+const tooMany = (message: string) => new HttpException(message, HttpStatus.TOO_MANY_REQUESTS);
 
 @Injectable()
 export class ToolService {
   private readonly logger = new Logger(ToolService.name);
-  private readonly generator: ToolGenerator = new TemplateGenerator();
 
-  constructor(private readonly database: DatabaseService) {}
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly agent: AgentService,
+  ) {}
 
-  async create(user: AuthUser, prompt: string) {
+  /** Intake and plan: returns questions, an unsupported message, or the plan to approve. */
+  async plan(user: AuthUser, dto: PlanToolDto) {
+    try {
+      const base = dto.toolId ? await this.latestBase(user, dto.toolId) : null;
+      const { outcome, trace } = await this.agent.plan({
+        prompt: dto.prompt,
+        answers: dto.answers,
+        base,
+      });
+      return { ...outcome, trace };
+    } catch (error) {
+      return handleDatabaseError(error, this.logger, 'tool.plan');
+    }
+  }
+
+  async create(user: AuthUser, dto: BuildToolDto) {
     try {
       await this.assertUnderToolLimit(user);
-      const generated = await this.generator.generate(prompt);
-      if (!generated) throw new UnprocessableEntityException(NO_MATCH);
-      const { spec } = generated;
+      const content = await this.generate(user, dto, null);
+      const head = headline(content);
       return await this.database.db.transaction(async (tx) => {
         const [tool] = await tx
           .insert(tools)
-          .values({
-            ownerId: user.id,
-            title: spec.title,
-            tagline: spec.tagline ?? null,
-            category: spec.category,
-            kind: 'SPEC',
-            storeMode: spec.store.mode,
-            latestVersion: 1,
-          })
+          .values({ ownerId: user.id, ...head, kind: content.kind, latestVersion: 1 })
           .returning();
         if (!tool) throw new Error('Tool insert returned no row');
         const [version] = await tx
@@ -65,11 +122,10 @@ export class ToolService {
           .values({
             toolId: tool.id,
             number: 1,
-            kind: 'SPEC',
-            spec,
-            prompt,
-            changeSummary: generated.summary,
-            generator: generated.generator,
+            ...versionValues(content),
+            prompt: dto.prompt,
+            changeSummary: (dto.plan?.summary ?? 'First version').slice(0, 300),
+            generator: 'gemini',
             createdBy: user.id,
           })
           .returning();
@@ -162,18 +218,21 @@ export class ToolService {
     }
   }
 
-  async refine(user: AuthUser, id: string, prompt: string) {
+  async refine(user: AuthUser, id: string, dto: BuildToolDto) {
     try {
       const tool = await this.ownedTool(user, id);
       const current = await this.versionOf(id, tool.latestVersion);
-      const generated = await this.generator.generate(prompt);
-      if (!generated) throw new UnprocessableEntityException(NO_MATCH);
+      const base = baseOf(current);
+      const content = await this.generate(user, dto, base);
+      const summary =
+        content.kind === 'SPEC' && base?.tier === 'SPEC'
+          ? diffSummary(base.spec, content.spec)
+          : (dto.plan?.summary ?? 'Updated the tool').slice(0, 300);
       return await this.appendVersion(user, tool, {
-        kind: 'SPEC',
-        spec: generated.spec,
-        prompt,
-        summary: diffSummary(current.spec as ToolSpec | null, generated.spec),
-        generator: generated.generator,
+        ...content,
+        prompt: dto.prompt,
+        summary,
+        generator: 'gemini',
       });
     } catch (error) {
       return handleDatabaseError(error, this.logger, 'tool.refine');
@@ -185,10 +244,10 @@ export class ToolService {
     try {
       const tool = await this.ownedTool(user, id);
       const old = await this.versionOf(id, number);
+      const content = contentOf(old);
+      if (!content) throw new UnprocessableEntityException('That version cannot be restored');
       return await this.appendVersion(user, tool, {
-        kind: old.kind,
-        spec: old.spec as ToolSpec | null,
-        source: old.source,
+        ...content,
         prompt: old.prompt,
         summary: `Restored version ${number}`,
         generator: old.generator,
@@ -199,44 +258,59 @@ export class ToolService {
     }
   }
 
+  /**
+   * Saves one result. The record belongs to this person and this tool only: it is stored under their id
+   * and the tool's id, and every read and delete filters on both.
+   */
   async createRecord(user: AuthUser, id: string, dto: CreateRecordDto) {
     try {
       const tool = await this.ownedTool(user, id);
       const version = await this.versionOf(id, tool.latestVersion);
-      const verified = verifySpec(version.spec);
-      if (!verified.spec) throw new UnprocessableEntityException('This tool has an invalid spec');
-      const spec = verified.spec;
-      if (spec.store.mode === 'off') {
-        throw new BadRequestException('This tool does not save results');
-      }
+      await this.assertUnderRecordLimits(user, id);
 
-      // Never trust client outputs: clamp the inputs and recompute everything here.
-      const inputs: Values = {};
-      for (const field of spec.fields) {
-        inputs[field.key] = clampValue(field, dto.inputs?.[field.key]);
-      }
-      const outputs = outputsOf(spec, evaluateSpec(spec, inputs));
-      const extra: Values = {};
-      for (const field of spec.store.extra) {
-        extra[field.key] = clampValue(field, dto.extra?.[field.key]);
-      }
-      const data: Record<string, unknown> = {};
-      if (spec.store.save.includes('inputs')) data.inputs = numericOrText(spec, inputs);
-      if (spec.store.save.includes('outputs')) data.outputs = outputs;
-      if (spec.store.extra.length > 0) data.extra = extra;
-
-      const [{ total } = { total: 0 }] = await this.database.db
-        .select({ total: count() })
-        .from(toolRecords)
-        .where(
-          and(
-            eq(toolRecords.toolId, id),
-            eq(toolRecords.authorId, user.id),
-            isNull(toolRecords.deletedAt),
-          ),
-        );
-      if (total >= MAX_RECORDS_PER_AUTHOR_PER_TOOL) {
-        throw new BadRequestException('You have reached the saved results limit for this tool');
+      let collection: string;
+      let data: Record<string, unknown>;
+      if (version.kind === 'CODE') {
+        if (dto.inputs || dto.extra || !dto.data) {
+          throw new BadRequestException('Send the saved fields as "data"');
+        }
+        const manifest = codeManifestSchema.safeParse(version.manifest);
+        if (!manifest.success)
+          throw new UnprocessableEntityException('This tool has an invalid manifest');
+        const checked = validateCodeRecord(manifest.data, dto.data);
+        if (!checked.ok) {
+          throw new BadRequestException({
+            statusCode: 400,
+            error: 'Bad Request',
+            message: 'Validation failed',
+            issues: checked.issues.map((issue) => ({ path: issue.path, message: issue.message })),
+          });
+        }
+        collection = manifest.data.storage?.collection ?? 'records';
+        data = checked.data;
+      } else {
+        if (dto.data) throw new BadRequestException('Send "inputs" and "extra" for this tool');
+        const verified = verifySpec(version.spec);
+        if (!verified.spec) throw new UnprocessableEntityException('This tool has an invalid spec');
+        const spec = verified.spec;
+        if (spec.store.mode === 'off') {
+          throw new BadRequestException('This tool does not save results');
+        }
+        // Never trust client outputs: clamp the inputs and recompute everything here.
+        const inputs: Values = {};
+        for (const field of spec.fields) {
+          inputs[field.key] = clampValue(field, dto.inputs?.[field.key]);
+        }
+        const outputs = outputsOf(spec, evaluateSpec(spec, inputs));
+        const extra: Values = {};
+        for (const field of spec.store.extra) {
+          extra[field.key] = clampValue(field, dto.extra?.[field.key]);
+        }
+        collection = spec.store.collection;
+        data = {};
+        if (spec.store.save.includes('inputs')) data.inputs = numericOrText(spec, inputs);
+        if (spec.store.save.includes('outputs')) data.outputs = outputs;
+        if (spec.store.extra.length > 0) data.extra = extra;
       }
 
       const [record] = await this.database.db
@@ -244,7 +318,7 @@ export class ToolService {
         .values({
           toolId: id,
           versionNumber: version.number,
-          collection: spec.store.collection,
+          collection,
           authorId: user.id,
           authorName: authorNameOf(user),
           data,
@@ -281,6 +355,7 @@ export class ToolService {
   async removeRecord(user: AuthUser, id: string, recordId: string): Promise<void> {
     try {
       await this.ownedTool(user, id);
+      // The author filter is in the query, so another person's record looks exactly like a missing one.
       const [record] = await this.database.db
         .select()
         .from(toolRecords)
@@ -288,6 +363,7 @@ export class ToolService {
           and(
             eq(toolRecords.id, recordId),
             eq(toolRecords.toolId, id),
+            eq(toolRecords.authorId, user.id),
             isNull(toolRecords.deletedAt),
           ),
         )
@@ -305,6 +381,36 @@ export class ToolService {
 
   // ---- helpers ----
 
+  /** Builds a new version's content with the agent, after the daily build limit. */
+  private async generate(
+    user: AuthUser,
+    dto: BuildToolDto,
+    base: Base | null,
+  ): Promise<VersionContent> {
+    await this.assertUnderBuildLimit(user);
+    const input = {
+      prompt: dto.prompt,
+      answers: dto.answers,
+      plan: dto.plan ?? null,
+    };
+    if (dto.tier === 'CODE') {
+      const built = await this.agent.buildCode({ ...input, base });
+      this.logger.log(`code tool built with ${built.repairs} repair(s)`);
+      return {
+        kind: 'CODE',
+        source: built.source,
+        compiled: built.compiled,
+        manifest: built.manifest,
+      };
+    }
+    const built = await this.agent.build({
+      ...input,
+      base: base?.tier === 'SPEC' ? base.spec : null,
+    });
+    this.logger.log(`spec tool built with ${built.repairs} repair(s)`);
+    return { kind: 'SPEC', spec: built.spec };
+  }
+
   /** 404 for missing, deleted or someone else's tool, so ids never leak. */
   private async ownedTool(user: AuthUser, id: string): Promise<Tool> {
     const [tool] = await this.database.db
@@ -314,6 +420,11 @@ export class ToolService {
       .limit(1);
     if (!tool) throw new NotFoundException('Tool not found');
     return tool;
+  }
+
+  private async latestBase(user: AuthUser, id: string): Promise<Base | null> {
+    const tool = await this.ownedTool(user, id);
+    return baseOf(await this.versionOf(id, tool.latestVersion));
   }
 
   private async versionOf(toolId: string, number: number): Promise<ToolVersion> {
@@ -335,19 +446,54 @@ export class ToolService {
     if (total >= max) throw new BadRequestException('You have reached the tool limit');
   }
 
-  private async appendVersion(
-    user: AuthUser,
-    tool: Tool,
-    input: {
-      kind: 'SPEC' | 'CODE';
-      spec?: ToolSpec | null;
-      source?: string | null;
-      prompt: string;
-      summary: string;
-      generator: string;
-      restoredFrom?: number;
-    },
-  ) {
+  /** Every model-built version costs tokens, so each person gets a daily allowance. Restores are free. */
+  private async assertUnderBuildLimit(user: AuthUser): Promise<void> {
+    const [{ total } = { total: 0 }] = await this.database.db
+      .select({ total: count() })
+      .from(toolVersions)
+      .where(
+        and(
+          eq(toolVersions.createdBy, user.id),
+          eq(toolVersions.generator, 'gemini'),
+          isNull(toolVersions.restoredFrom),
+          gte(toolVersions.createdAt, new Date(Date.now() - DAY_MS)),
+        ),
+      );
+    const max = user.kind === 'GUEST' ? MAX_BUILDS_PER_DAY_GUEST : MAX_BUILDS_PER_DAY_MEMBER;
+    if (total >= max) {
+      throw tooMany('You have reached the daily limit for building tools. Try again tomorrow.');
+    }
+  }
+
+  private async assertUnderRecordLimits(user: AuthUser, toolId: string): Promise<void> {
+    const [{ recent } = { recent: 0 }] = await this.database.db
+      .select({ recent: count() })
+      .from(toolRecords)
+      .where(
+        and(
+          eq(toolRecords.authorId, user.id),
+          gte(toolRecords.createdAt, new Date(Date.now() - MINUTE_MS)),
+        ),
+      );
+    if (recent >= MAX_RECORD_WRITES_PER_MINUTE) {
+      throw tooMany('You are saving too quickly. Wait a moment and try again.');
+    }
+    const [{ total } = { total: 0 }] = await this.database.db
+      .select({ total: count() })
+      .from(toolRecords)
+      .where(
+        and(
+          eq(toolRecords.toolId, toolId),
+          eq(toolRecords.authorId, user.id),
+          isNull(toolRecords.deletedAt),
+        ),
+      );
+    if (total >= MAX_RECORDS_PER_AUTHOR_PER_TOOL) {
+      throw new BadRequestException('You have reached the saved results limit for this tool');
+    }
+  }
+
+  private async appendVersion(user: AuthUser, tool: Tool, input: NewVersion) {
     return this.database.db.transaction(async (tx) => {
       const number = tool.latestVersion + 1;
       const [version] = await tx
@@ -355,9 +501,7 @@ export class ToolService {
         .values({
           toolId: tool.id,
           number,
-          kind: input.kind,
-          spec: input.spec ?? null,
-          source: input.source ?? null,
+          ...versionValues(input),
           prompt: input.prompt,
           changeSummary: input.summary,
           generator: input.generator,
@@ -365,23 +509,39 @@ export class ToolService {
           createdBy: user.id,
         })
         .returning();
-      const title = input.spec?.title ?? tool.title;
       const [updated] = await tx
         .update(tools)
-        .set({
-          latestVersion: number,
-          kind: input.kind,
-          title,
-          tagline: input.spec?.tagline ?? tool.tagline,
-          category: input.spec?.category ?? tool.category,
-          storeMode: input.spec?.store.mode ?? tool.storeMode,
-        })
+        .set({ latestVersion: number, kind: input.kind, ...headline(input) })
         .where(and(eq(tools.id, tool.id), eq(tools.latestVersion, tool.latestVersion)))
         .returning();
       if (!updated) throw new BadRequestException('The tool changed while saving; try again');
       return { tool: updated, version };
     });
   }
+}
+
+/** The stored content of a version, or null if its payload is missing or no longer valid. */
+function contentOf(version: ToolVersion): VersionContent | null {
+  if (version.kind === 'SPEC') {
+    const verified = verifySpec(version.spec);
+    return verified.spec ? { kind: 'SPEC', spec: verified.spec } : null;
+  }
+  const manifest = codeManifestSchema.safeParse(version.manifest);
+  if (!manifest.success || version.source === null || version.compiled === null) return null;
+  return {
+    kind: 'CODE',
+    source: version.source,
+    compiled: version.compiled,
+    manifest: manifest.data,
+  };
+}
+
+function baseOf(version: ToolVersion): Base | null {
+  const content = contentOf(version);
+  if (!content) return null;
+  return content.kind === 'SPEC'
+    ? { tier: 'SPEC', spec: content.spec }
+    : { tier: 'CODE', source: content.source, manifest: content.manifest };
 }
 
 function numericOrText(spec: ToolSpec, values: Values): Record<string, number | boolean | string> {

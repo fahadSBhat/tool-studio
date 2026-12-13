@@ -129,6 +129,7 @@ export const StudioChat = ({
                 {flow.stage === 'review' && flow.plan ? (
                   <PlanCard
                     plan={flow.plan}
+                    tier={flow.tier}
                     onBuild={() => dispatch({ type: 'approved' })}
                     onCancel={cancel}
                   />
@@ -145,6 +146,11 @@ export const StudioChat = ({
             ) : null}
           </>
         )}
+        {state.reply ? (
+          <Alert role="status">
+            <AlertDescription>{state.reply}</AlertDescription>
+          </Alert>
+        ) : null}
         {state.error ? (
           <Alert variant="destructive" role="alert">
             <AlertDescription className="flex items-start justify-between gap-3">

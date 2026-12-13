@@ -1,4 +1,3 @@
-import { matchTemplate, verifySpec } from '@studio/daedalus';
 import type { ToolSpec } from '@studio/daedalus';
 
 /** Name stored next to every saved record, frozen at save time (see decision T-005). */
@@ -12,31 +11,6 @@ export function authorNameOf(user: {
   const local = user.email?.split('@')[0]?.trim();
   if (local) return local.slice(0, 120);
   return `Guest-${user.id.replaceAll('-', '').slice(-4)}`;
-}
-
-export type GeneratedTool = {
-  spec: ToolSpec;
-  summary: string;
-  generator: 'template' | 'gemini';
-};
-
-/** Anything that turns a prompt into a verified spec. The template generator needs no API key. */
-export interface ToolGenerator {
-  generate(prompt: string): Promise<GeneratedTool | null>;
-}
-
-export class TemplateGenerator implements ToolGenerator {
-  generate(prompt: string): Promise<GeneratedTool | null> {
-    const template = matchTemplate(prompt);
-    if (!template) return Promise.resolve(null);
-    const verified = verifySpec(template.spec);
-    if (!verified.ok || !verified.spec) return Promise.resolve(null);
-    return Promise.resolve({
-      spec: verified.spec,
-      summary: `Built from the "${verified.spec.title}" template`,
-      generator: 'template',
-    });
-  }
 }
 
 /** Short, human text describing what changed between two specs (shown on version cards). */

@@ -1,16 +1,17 @@
-import { TEMPLATES } from '@studio/daedalus';
+import { EXAMPLE_SPECS } from '@studio/daedalus';
 import { describe, expect, it } from 'vitest';
 
 import { toolWithVersionSchema } from '@/schemas/tool';
 
 import { errorText, planFromSpec, versionFromApi } from '../studio.utility';
 
-const spec = TEMPLATES[0]!.spec;
+const spec = EXAMPLE_SPECS[0]!.spec;
 
 const apiResult = (restoredFrom: number | null) =>
   toolWithVersionSchema.parse({
     tool: { id: 't1', title: spec.title, latestVersion: 2, storeMode: 'manual' },
     version: {
+      kind: 'SPEC',
       number: 2,
       prompt: 'loan emi calculator',
       spec,
@@ -44,6 +45,7 @@ describe('studio utility', () => {
     const bad = {
       tool: { id: 't', title: 'x', latestVersion: 1, storeMode: 'off' },
       version: {
+        kind: 'SPEC',
         number: 1,
         prompt: 'p',
         spec: { ...spec, layout: 'table' },

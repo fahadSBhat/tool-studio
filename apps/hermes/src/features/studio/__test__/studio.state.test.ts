@@ -1,19 +1,27 @@
 import { describe, expect, it } from 'vitest';
 
-import { TEMPLATES } from '@studio/daedalus';
+import { EXAMPLE_SPECS } from '@studio/daedalus';
 
 import type { Plan, StudioState, Version } from '@/types/studio';
 
-import { buildDemoPlan } from '../studio.demo';
 import { initialStudioState, studioReducer } from '../studio.state';
 
-const plan: Plan = buildDemoPlan('A loan EMI calculator with amount and rate', []);
+const plan: Plan = {
+  title: 'A loan EMI calculator',
+  summary: 'Monthly payment for a loan',
+  features: [],
+  fields: [],
+  layout: 'Form with a result panel',
+  assumptions: [],
+  outOfScope: [],
+};
 
 const version = (number: number, prompt = 'prompt'): Version => ({
+  kind: 'SPEC',
   number,
   prompt,
   plan,
-  spec: TEMPLATES[0]!.spec,
+  spec: EXAMPLE_SPECS[0]!.spec,
   createdAt: '2026-12-13T10:00:00.000Z',
 });
 
@@ -129,19 +137,5 @@ describe('versions', () => {
     expect(state.current).toBeNull();
     expect(state.device).toBe('mobile');
     expect(state.reviewPlan).toBe(false);
-  });
-});
-
-describe('demo plan', () => {
-  it('titles the plan from the first clause of the prompt', () => {
-    expect(buildDemoPlan('A loan EMI calculator with amount, rate and tenure', []).title).toBe(
-      'A loan EMI calculator',
-    );
-  });
-
-  it('turns answers into visible assumptions', () => {
-    expect(
-      buildDemoPlan('x', [{ question: 'Who will use this tool?', answer: 'My team' }]).assumptions,
-    ).toEqual(['Who will use this tool? My team']);
   });
 });
