@@ -105,3 +105,9 @@
 - **Date:** 2026-12-13
 - **Decision:** `npx ui-skills get` for `baseline-ui`, `fixing-accessibility` and `fixing-motion-performance` (MIT, ibelick/skills) was read and condensed into `DESIGN_RULES` in `agent.prompts.ts`, added to every code build prompt. Tailwind and `motion/react` advice was dropped because the sandbox has neither. Fetched skill text is reviewed before use, never passed through as instructions.
 - **Why:** gives the builder concrete rules (accessible names, keyboard, reduced motion, compositor-only animation, no gradients) instead of "make it nice".
+
+## 024. Plans carry a wireframe and a Mermaid flow diagram, drawn as an image
+
+- **Date:** 2026-12-13
+- **Decision:** the plan has `sketch` (plain-text wireframe) and `diagram` (Mermaid flowchart source). The server keeps a diagram only if it starts with `flowchart`/`graph`, is at most 24 lines, and has no directives, click handlers, HTML, links or styling; otherwise it is empty. The web app draws it with `mermaid` (strict security level, no HTML labels) and shows it as an `<img>` data URL, so nothing in it can run as a script. The Markdown source is one click away. If Mermaid cannot draw it, the source is shown instead.
+- **Why:** the plan card should show how the tool flows and looks before the user approves a build, using model text we never trust.

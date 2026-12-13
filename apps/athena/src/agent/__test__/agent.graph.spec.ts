@@ -362,6 +362,7 @@ describe('build graph', () => {
         fields: [],
         layout: '',
         sketch: '',
+        diagram: '',
         assumptions: [],
         outOfScope: [],
       },
