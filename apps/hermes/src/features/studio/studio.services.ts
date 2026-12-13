@@ -8,21 +8,32 @@ import {
   toolWithVersionSchema,
 } from '@/schemas/tool';
 import { http } from '@/services/http';
-import type { Answer, Plan, Tier } from '@/types/studio';
+import type { Answer, Engine, Plan, Tier } from '@/types/studio';
 
 import { API_ENDPOINTS } from './studio.constants';
 
-export const planTool = (prompt: string, answers: Answer[], toolId: string | null) =>
+export const planTool = (
+  prompt: string,
+  answers: Answer[],
+  toolId: string | null,
+  engine: Engine,
+) =>
   http.post({
     url: `${API_ENDPOINTS.TOOLS}/plan`,
-    data: { prompt, answers, ...(toolId ? { toolId } : {}) },
+    data: { prompt, answers, engine, ...(toolId ? { toolId } : {}) },
     responseSchema: planOutcomeSchema,
   });
 
-export const createTool = (prompt: string, answers: Answer[], plan: Plan | undefined, tier: Tier) =>
+export const createTool = (
+  prompt: string,
+  answers: Answer[],
+  plan: Plan | undefined,
+  tier: Tier,
+  engine: Engine,
+) =>
   http.post({
     url: API_ENDPOINTS.TOOLS,
-    data: { prompt, answers, plan, tier },
+    data: { prompt, answers, plan, tier, engine },
     responseSchema: toolWithVersionSchema,
   });
 
@@ -32,10 +43,11 @@ export const refineTool = (
   answers: Answer[],
   plan: Plan | undefined,
   tier: Tier,
+  engine: Engine,
 ) =>
   http.post({
     url: `${API_ENDPOINTS.TOOLS}/${toolId}/refine`,
-    data: { prompt, answers, plan, tier },
+    data: { prompt, answers, plan, tier, engine },
     responseSchema: toolWithVersionSchema,
   });
 

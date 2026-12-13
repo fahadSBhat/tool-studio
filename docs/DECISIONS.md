@@ -1,4 +1,4 @@
-# Decision log
+﻿# Decision log
 
 Append-only. Entries live in `docs/decisions/<module>.md`, numbered globally and dated. Add a row here for every new entry.
 
@@ -28,3 +28,4 @@ Append-only. Entries live in `docs/decisions/<module>.md`, numbered globally and
 | 022 | tools   | Non-tool messages get a one-call reply                                 | 2026-12-13 |
 | 023 | tools   | UI design rules from UI Skills, trimmed to the sandbox                 | 2026-12-13 |
 | 024 | tools   | Plan card shows a wireframe and a Mermaid flow diagram (as an image)   | 2026-12-13 |
+| 025 | tools   | Google ADK beside LangGraph, chosen per request with shared metrics    | 2026-12-13 |

@@ -4,6 +4,12 @@ export const AI_MODELS_SETTING_KEY = 'ai.models';
 /** Injection token for replacing the model in tests. */
 export const AGENT_CALLER = Symbol('AGENT_CALLER');
 
+/** Injection token for replacing the ADK models in tests. */
+export const ADK_MODEL_FACTORY = Symbol('ADK_MODEL_FACTORY');
+
+/** Settings key in infra_settings: `false` switches the Google ADK engine off. Missing means on. */
+export const ADK_ENGINE_SETTING_KEY = 'ai.adkEnabled';
+
 /** Settings key in infra_settings: `false` switches custom code tools off. Missing means on. */
 export const CODE_TIER_SETTING_KEY = 'tools.codeTierEnabled';
 

@@ -1,4 +1,4 @@
-# Tool Studio
+﻿# Tool Studio
 
 Describe a small tool in plain English and get a working, shareable one: calculators, planners, checklists, trackers.
 
@@ -15,6 +15,7 @@ Describe a small tool in plain English and get a working, shareable one: calcula
 - **Web app** on Next.js App Router with a themeable UI kit (light and dark, all values in one CSS file).
 - **Studio screen**: chat pane, framed live preview that renders the real saved spec, versions with refine and restore, and a saved-results list with author names. The planner questions and the share dialog are demo data.
 - **Spec engine** (`@studio/daedalus`): the tool format, a safe formula language, a verifier and six templates, shared by the API and the browser.
+- **Two agent engines**: the planner and builders run on LangGraph (the default) or Google ADK, chosen per request with `engine` and in the studio with the engine toggle. Both report time, model calls, tokens and repairs, and `pnpm --filter @studio/athena eval -- --engine=both` compares them on the same cases. See [decision 025](docs/decisions/tool-creation.md).
 
 ## Stack
 

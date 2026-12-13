@@ -1,4 +1,4 @@
-# Tool creation decisions
+﻿# Tool creation decisions
 
 ## 009. Tool specs are data checked by `@studio/daedalus`, not generated code
 
@@ -111,3 +111,18 @@
 - **Date:** 2026-12-13
 - **Decision:** the plan has `sketch` (plain-text wireframe) and `diagram` (Mermaid flowchart source). The server keeps a diagram only if it starts with `flowchart`/`graph`, is at most 24 lines, and has no directives, click handlers, HTML, links or styling; otherwise it is empty. The web app draws it with `mermaid` (strict security level, no HTML labels) and shows it as an `<img>` data URL, so nothing in it can run as a script. The Markdown source is one click away. If Mermaid cannot draw it, the source is shown instead.
 - **Why:** the plan card should show how the tool flows and looks before the user approves a build, using model text we never trust.
+
+## 025. Google ADK runs the same agents beside LangGraph, chosen per request
+
+- **Date:** 2026-12-13
+- **Decision:** `@google/adk` (pinned 1.6.0) implements the planner and both builders next to the LangGraph graphs, in `apps/athena/src/agent/adk`. `POST /tools/plan`, `POST /tools` and `POST /tools/:id/refine` take an optional `engine` (`langgraph` default, or `adk`). Both engines implement one `AgentEngine` interface and report the same `RunMetrics` (time, model calls, tokens, repairs, trace), which the studio shows beside each plan and version, with an engine toggle in the composer.
+- **What is shared:** the prompts (`agent.prompts.ts`), model ids and sampling settings, `decideIntake` (`agent.rules.ts`), `verifySpec`, `checkCodeDraft` and the esbuild compile. The model only drafts; the verifier and checks decide, as in 013. In ADK the checks are non-LLM agents (`PlanGate`, `SpecVerifier`, `CodeChecker`) and the build is a `LoopAgent` with the same budget as LangGraph: one build and two repairs.
+- **Where ADK differs, and what we did about it:**
+  - ADK catches a failed model call and turns it into an event. The runner rethrows it, so a quota or outage is a 502 as before and never a misleading 422.
+  - ADK fills `{key}` in string instructions and replays conversation history. Prompts are full of JSON braces and each call is built fresh, so instructions come from provider functions and agents use `includeContents: 'none'`.
+  - ADK adds one identity line (`You are an agent. Your internal name is "X".`) to every system prompt. It is not configurable and costs about a dozen tokens a call; the LangGraph side does not send it.
+  - LangGraph's Gemini client retries once on a transient error (`maxRetries: 1`); ADK's does not. Found in local testing, where one ADK code build died on a "high demand" 503 that LangGraph rode out. The ADK models are now wrapped in `RetryingLlm`, one retry after one second, so both behave alike.
+  - ADK's `outputSchema` is not used. Replies are parsed with the same `parseJsonReply` and schemas as LangGraph, with the same one retry on unusable JSON.
+- **Recording and limits:** a version's `generator` is `gemini` for LangGraph (unchanged) and `gemini-adk` for ADK, so no migration. The daily build limit now counts both values; counting only `gemini` would have let ADK builds past it. `ai.adkEnabled = false` in `infra_settings` switches ADK off (503), like `tools.codeTierEnabled`.
+- **Comparing them:** `pnpm --filter @studio/athena eval -- --engine=both` runs every eval case on each engine with the same models and judge, and writes `<stamp>-compare.md` next to the per-engine reports. ADK gets the same transient-error retry as LangGraph, applied per model call.
+- **Not verified:** everything above is tested offline with fake models and a stubbed `fetch` against the real Gemini client. No live Gemini run has compared the two engines yet, so there are no quality or latency results to report.

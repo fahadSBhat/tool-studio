@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { toolWithVersionSchema } from '@/schemas/tool';
 
-import { errorText, planFromSpec, versionFromApi } from '../studio.utility';
+import { errorText, formatMetrics, planFromSpec, versionFromApi } from '../studio.utility';
 
 const spec = EXAMPLE_SPECS[0]!.spec;
 
@@ -39,6 +39,75 @@ describe('studio utility', () => {
 
   it('labels a restored version so the chat shows a restore chip', () => {
     expect(versionFromApi(apiResult(1)).prompt).toBe('Restored v1');
+  });
+
+  it('carries the build metrics onto the version, and has none for a restore', () => {
+    const metrics = {
+      engine: 'adk',
+      durationMs: 1500,
+      llmCalls: 1,
+      inputTokens: 10,
+      outputTokens: 5,
+      repairs: 0,
+    };
+    const built = toolWithVersionSchema.parse({ ...apiResult(null), metrics });
+
+    expect(versionFromApi(built).metrics).toEqual(metrics);
+    expect(versionFromApi(apiResult(1)).metrics).toBeUndefined();
+  });
+
+  it('keeps metrics the server sends and drops fields it does not know', () => {
+    const parsed = toolWithVersionSchema.parse({
+      ...apiResult(null),
+      metrics: {
+        engine: 'langgraph',
+        durationMs: 1,
+        llmCalls: 1,
+        inputTokens: 0,
+        outputTokens: 0,
+        repairs: 0,
+        trace: ['build', 'verify: ok'],
+      },
+    });
+
+    expect(parsed.metrics).not.toHaveProperty('trace');
+    expect(() =>
+      toolWithVersionSchema.parse({ ...apiResult(null), metrics: { engine: 'crew' } }),
+    ).toThrow();
+  });
+
+  describe('formatMetrics', () => {
+    const base = {
+      engine: 'adk' as const,
+      durationMs: 12_340,
+      llmCalls: 3,
+      inputTokens: 3000,
+      outputTokens: 1100,
+      repairs: 1,
+    };
+
+    it('shows engine, time, calls, tokens and repairs on one line', () => {
+      expect(formatMetrics(base)).toBe(
+        'Google ADK · 12.3s · 3 model calls · 4.1k tokens · 1 repair',
+      );
+    });
+
+    it('leaves out tokens it does not know and repairs that did not happen', () => {
+      expect(
+        formatMetrics({
+          ...base,
+          engine: 'langgraph',
+          llmCalls: 1,
+          inputTokens: 0,
+          outputTokens: 0,
+          repairs: 0,
+        }),
+      ).toBe('LangGraph · 12.3s · 1 model call');
+    });
+
+    it('pluralises repairs', () => {
+      expect(formatMetrics({ ...base, repairs: 2 })).toContain('2 repairs');
+    });
   });
 
   it('rejects an API spec that fails the shared schema', () => {

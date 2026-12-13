@@ -5,6 +5,7 @@ import { Button } from '@studio/iris/components/button';
 import { Checkbox } from '@studio/iris/components/checkbox';
 import { Input } from '@studio/iris/components/input';
 import { Textarea } from '@studio/iris/components/textarea';
+import { ToggleGroup, ToggleGroupItem } from '@studio/iris/components/toggle-group';
 import { cn } from '@studio/iris/lib/utils';
 import {
   CheckIcon,
@@ -18,7 +19,8 @@ import {
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
 
 import { SUGGESTIONS } from '@/features/studio/studio.suggestions';
-import type { Answer, Plan, Question, Tier, Version } from '@/types/studio';
+import { ENGINE_LABELS, formatMetrics } from '@/features/studio/studio.utility';
+import type { Answer, Engine, Plan, Question, RunMetrics, Tier, Version } from '@/types/studio';
 
 import { CHAT_TEXT, COMPOSER_MAX_LENGTH } from './studio-chat.constants';
 import { PlanDiagram } from './studio-chat.diagram';
@@ -308,14 +310,22 @@ export const QuestionsCard = ({
   );
 };
 
+/** One muted line with what a run cost, so two engines can be compared on the same request. */
+const MetricsLine = ({ label, metrics }: { label: string; metrics?: RunMetrics }) =>
+  metrics ? (
+    <p className="text-muted-foreground mt-2 text-xs">{`${label}: ${formatMetrics(metrics)}`}</p>
+  ) : null;
+
 export const PlanCard = ({
   plan,
   tier,
+  metrics,
   onBuild,
   onCancel,
 }: {
   plan: Plan;
   tier?: Tier;
+  metrics?: RunMetrics;
   onBuild: () => void;
   onCancel: () => void;
 }) => (
@@ -325,6 +335,7 @@ export const PlanCard = ({
       <span className="text-sm font-medium">{`${CHAT_TEXT.planTitle} ${plan.title}`}</span>
     </div>
     <PlanBody plan={plan} />
+    <MetricsLine label="Plan" metrics={metrics} />
     {tier === 'CODE' ? (
       <Alert className="mt-3">
         <AlertDescription>{CHAT_TEXT.codeNotice}</AlertDescription>
@@ -384,6 +395,7 @@ export const VersionCard = ({
         </summary>
         <PlanBody plan={version.plan} />
       </details>
+      <MetricsLine label="Build" metrics={version.metrics} />
       <div className="mt-2.5 flex flex-wrap gap-1.5">
         {viewing ? null : (
           <Button size="sm" variant="secondary" onClick={onPreview}>
@@ -449,6 +461,8 @@ export const Composer = ({
   modeLabel,
   reviewPlan,
   onReviewPlan,
+  engine,
+  onEngine,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -459,6 +473,8 @@ export const Composer = ({
   modeLabel: string;
   reviewPlan: boolean;
   onReviewPlan: (value: boolean) => void;
+  engine: Engine;
+  onEngine: (engine: Engine) => void;
 }) => {
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     const send = event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing;
@@ -480,13 +496,34 @@ export const Composer = ({
             )}
             {modeLabel}
           </span>
-          <label className="text-muted-foreground ml-auto flex cursor-pointer items-center gap-1.5 text-xs">
-            <Checkbox
-              checked={reviewPlan}
-              onCheckedChange={(checked) => onReviewPlan(checked === true)}
-            />
-            {CHAT_TEXT.reviewPlan}
-          </label>
+          <div className="ml-auto flex items-center gap-3">
+            <ToggleGroup
+              type="single"
+              value={engine}
+              onValueChange={(next) => next && onEngine(next as Engine)}
+              disabled={disabled}
+              aria-label={CHAT_TEXT.engineLabel}
+              title={disabled ? CHAT_TEXT.engineLocked : CHAT_TEXT.engineLabel}
+              className="bg-foreground/5 rounded-md border p-0.5"
+            >
+              {(Object.keys(ENGINE_LABELS) as Engine[]).map((key) => (
+                <ToggleGroupItem
+                  key={key}
+                  value={key}
+                  className="data-[state=on]:bg-foreground/10 data-[state=on]:text-foreground text-muted-foreground h-6 min-w-0 rounded px-2 text-xs"
+                >
+                  {ENGINE_LABELS[key]}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+            <label className="text-muted-foreground flex cursor-pointer items-center gap-1.5 text-xs">
+              <Checkbox
+                checked={reviewPlan}
+                onCheckedChange={(checked) => onReviewPlan(checked === true)}
+              />
+              {CHAT_TEXT.reviewPlan}
+            </label>
+          </div>
         </div>
         <Textarea
           rows={2}

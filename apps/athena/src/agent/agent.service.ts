@@ -12,11 +12,24 @@ import { ConfigService } from '@nestjs/config';
 import { z } from 'zod';
 import type { Envs } from '../config/config';
 import { InfraSettingsService } from '../infra-settings/infra-settings.service';
-import { AGENT_CALLER, AI_MODELS_SETTING_KEY, CODE_TIER_SETTING_KEY } from './agent.constants';
-import { AgentJsonError, runBuildGraph, runCodeBuildGraph, runPlanGraph } from './agent.graph';
+import { AdkEngine } from './adk/adk.engine';
+import { createGeminiFactory } from './adk/adk.model';
+import type { ModelFactory } from './adk/adk.model';
+import { DEFAULT_ENGINE } from './agent.contract';
+import type { AgentEngine, AgentEngineId, RunMetrics } from './agent.contract';
+import {
+  ADK_ENGINE_SETTING_KEY,
+  ADK_MODEL_FACTORY,
+  AGENT_CALLER,
+  AI_MODELS_SETTING_KEY,
+  CODE_TIER_SETTING_KEY,
+} from './agent.constants';
+import { AgentJsonError } from './agent.graph';
 import type { BuildRun, CodeBuildRun, CodeResult, JsonCaller, PlanRun } from './agent.graph';
+import { LangGraphEngine } from './agent.langgraph';
 import { createGeminiCaller } from './agent.model';
-import type { ModelIds } from './agent.model';
+import type { ModelIds, UsageListener } from './agent.model';
+import type { PlanOutcome } from './agent.schemas';
 
 const modelsSettingSchema = z.object({
   fast: z.string().min(1),
@@ -27,7 +40,7 @@ const modelsSettingSchema = z.object({
 export const redactKeys = (text: string) =>
   text.replace(/\b(?:AQ\.|AIza)[\w.-]{10,}/g, '[redacted-key]');
 
-/** Runs the LangGraph planner and builder. All Gemini access goes through this class. */
+/** Runs the planner and builder on LangGraph or Google ADK. All Gemini access goes through this class. */
 @Injectable()
 export class AgentService {
   private readonly logger = new Logger(AgentService.name);
@@ -37,54 +50,103 @@ export class AgentService {
     private readonly infraSettings: InfraSettingsService,
     /** Tests provide a fake model under this token; production leaves it unset. */
     @Optional() @Inject(AGENT_CALLER) private readonly callOverride?: JsonCaller,
+    /** Tests provide fake ADK models under this token; production leaves it unset. */
+    @Optional() @Inject(ADK_MODEL_FACTORY) private readonly adkModelsOverride?: ModelFactory,
   ) {}
 
-  async plan(input: Omit<PlanRun, 'codeEnabled'>) {
-    return this.guard('plan', async () =>
-      runPlanGraph(await this.caller(), { ...input, codeEnabled: await this.codeTierEnabled() }),
-    );
+  async plan(
+    input: Omit<PlanRun, 'codeEnabled'>,
+    engine: AgentEngineId = DEFAULT_ENGINE,
+  ): Promise<{ outcome: PlanOutcome; trace: string[]; metrics: RunMetrics }> {
+    return this.guard('plan', async () => {
+      const { outcome, metrics } = await (
+        await this.engineFor(engine)
+      ).plan({ ...input, codeEnabled: await this.codeTierEnabled() });
+      return { outcome, trace: metrics.trace, metrics };
+    });
   }
 
-  async build(input: BuildRun): Promise<{ spec: ToolSpec; repairs: number; trace: string[] }> {
-    const result = await this.guard('build', async () => runBuildGraph(await this.caller(), input));
+  async build(
+    input: BuildRun,
+    engine: AgentEngineId = DEFAULT_ENGINE,
+  ): Promise<{ spec: ToolSpec; repairs: number; trace: string[]; metrics: RunMetrics }> {
+    const result = await this.guard('build', async () =>
+      (await this.engineFor(engine)).build(input),
+    );
     if (!result.spec) {
-      this.logger.warn(`build failed verification after ${result.repairs} repair(s)`);
+      this.logger.warn(
+        `build failed verification after ${result.metrics.repairs} repair(s) (${engine})`,
+      );
       throw new UnprocessableEntityException({
         statusCode: 422,
         error: 'Unprocessable Entity',
         message: 'The assistant could not build a valid tool from that request. Try rewording it.',
         issues: result.issues.slice(0, 5),
+        metrics: result.metrics,
       });
     }
-    return { spec: result.spec, repairs: result.repairs, trace: result.trace };
+    return {
+      spec: result.spec,
+      repairs: result.metrics.repairs,
+      trace: result.metrics.trace,
+      metrics: result.metrics,
+    };
   }
 
-  async buildCode(input: CodeBuildRun): Promise<CodeResult & { repairs: number; trace: string[] }> {
+  async buildCode(
+    input: CodeBuildRun,
+    engine: AgentEngineId = DEFAULT_ENGINE,
+  ): Promise<CodeResult & { repairs: number; trace: string[]; metrics: RunMetrics }> {
     if (!(await this.codeTierEnabled())) {
       throw new ServiceUnavailableException('Custom code tools are switched off right now.');
     }
     const result = await this.guard('buildCode', async () =>
-      runCodeBuildGraph(await this.caller(), input),
+      (await this.engineFor(engine)).buildCode(input),
     );
     if (!result.result) {
-      this.logger.warn(`code build failed checks after ${result.repairs} repair(s)`);
+      this.logger.warn(
+        `code build failed checks after ${result.metrics.repairs} repair(s) (${engine})`,
+      );
       throw new UnprocessableEntityException({
         statusCode: 422,
         error: 'Unprocessable Entity',
         message:
           'The assistant could not build a working tool from that request. Try rewording it.',
         issues: result.issues.slice(0, 5),
+        metrics: result.metrics,
       });
     }
-    return { ...result.result, repairs: result.repairs, trace: result.trace };
+    return {
+      ...result.result,
+      repairs: result.metrics.repairs,
+      trace: result.metrics.trace,
+      metrics: result.metrics,
+    };
   }
 
   /** Custom code is on unless an admin sets `tools.codeTierEnabled` to false. */
   async codeTierEnabled(): Promise<boolean> {
-    const stored = (await this.infraSettings.findValuesByKeys([CODE_TIER_SETTING_KEY]))[
-      CODE_TIER_SETTING_KEY
-    ];
+    return this.settingIsNotFalse(CODE_TIER_SETTING_KEY);
+  }
+
+  /** The ADK engine is on unless an admin sets `ai.adkEnabled` to false. */
+  async adkEnabled(): Promise<boolean> {
+    return this.settingIsNotFalse(ADK_ENGINE_SETTING_KEY);
+  }
+
+  private async settingIsNotFalse(key: string): Promise<boolean> {
+    const stored = (await this.infraSettings.findValuesByKeys([key]))[key];
     return stored !== false;
+  }
+
+  private async engineFor(id: AgentEngineId): Promise<AgentEngine> {
+    if (id === 'adk') {
+      if (!(await this.adkEnabled())) {
+        throw new ServiceUnavailableException('The Google ADK engine is switched off right now.');
+      }
+      return new AdkEngine(await this.adkModels());
+    }
+    return new LangGraphEngine((onUsage) => this.caller(onUsage));
   }
 
   /** Model ids come from `infra_settings` (key `ai.models`), with GEMINI_MODEL as a one-model fallback. */
@@ -101,13 +163,22 @@ export class AgentService {
     );
   }
 
-  private async caller(): Promise<JsonCaller> {
-    if (this.callOverride) return this.callOverride;
+  private apiKey(): string {
     const apiKey = this.config.get('ai.apiKey', { infer: true });
     if (!apiKey) {
       throw new ServiceUnavailableException('The AI assistant is not configured on this server.');
     }
-    return createGeminiCaller(apiKey, await this.modelIds());
+    return apiKey;
+  }
+
+  private async caller(onUsage?: UsageListener): Promise<JsonCaller> {
+    if (this.callOverride) return this.callOverride;
+    return createGeminiCaller(this.apiKey(), await this.modelIds(), onUsage);
+  }
+
+  private async adkModels(): Promise<ModelFactory> {
+    if (this.adkModelsOverride) return this.adkModelsOverride;
+    return createGeminiFactory(this.apiKey(), await this.modelIds());
   }
 
   /** Keeps provider and parsing details out of API responses. */

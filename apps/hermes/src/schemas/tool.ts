@@ -27,10 +27,24 @@ export const toolVersionSchema = z.discriminatedUnion('kind', [
     manifest: codeManifestSchema,
   }),
 ]);
-/** Create, refine and restore all answer with the tool and the version they just made. */
+/** What one agent run cost. Both engines report it in this shape. */
+export const runMetricsSchema = z.object({
+  engine: z.enum(['langgraph', 'adk']),
+  durationMs: z.number(),
+  llmCalls: z.number(),
+  inputTokens: z.number(),
+  outputTokens: z.number(),
+  repairs: z.number(),
+});
+
+/**
+ * Create, refine and restore all answer with the tool and the version they just made. Create and
+ * refine also report what the build cost; a restore runs no agent, so it has no metrics.
+ */
 export const toolWithVersionSchema = z.object({
   tool: toolSchema,
   version: toolVersionSchema,
+  metrics: runMetricsSchema.optional(),
 });
 
 export const toolRecordSchema = z.object({
@@ -69,7 +83,12 @@ export const planSchema = z.object({
 /** The planner either needs answers, cannot build the request, or returns the plan to approve. */
 export const planOutcomeSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('questions'), questions: z.array(questionSchema) }),
-  z.object({ status: z.literal('plan'), tier: z.enum(['SPEC', 'CODE']), plan: planSchema }),
+  z.object({
+    status: z.literal('plan'),
+    tier: z.enum(['SPEC', 'CODE']),
+    plan: planSchema,
+    metrics: runMetricsSchema.optional(),
+  }),
   z.object({ status: z.literal('unsupported'), message: z.string() }),
   z.object({ status: z.literal('reply'), message: z.string() }),
 ]);

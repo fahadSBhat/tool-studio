@@ -10,6 +10,7 @@ export const initialStudioState: StudioState = {
   device: 'desktop',
   view: 'chat',
   reviewPlan: true,
+  engine: 'langgraph',
 };
 
 export const studioReducer = (state: StudioState, action: StudioAction): StudioState => {
@@ -57,6 +58,7 @@ export const studioReducer = (state: StudioState, action: StudioAction): StudioS
               stage: 'review',
               plan: action.plan,
               tier: action.tier,
+              planMetrics: action.metrics,
               seconds: 0,
             },
           }
@@ -84,13 +86,21 @@ export const studioReducer = (state: StudioState, action: StudioAction): StudioS
     case 'preview':
       return { ...state, current: action.number, view: 'preview' };
     case 'reset':
-      return { ...initialStudioState, device: state.device, reviewPlan: state.reviewPlan };
+      return {
+        ...initialStudioState,
+        device: state.device,
+        reviewPlan: state.reviewPlan,
+        engine: state.engine,
+      };
     case 'device':
       return { ...state, device: action.device };
     case 'view':
       return { ...state, view: action.view };
     case 'reviewPlan':
       return { ...state, reviewPlan: action.value };
+    case 'engine':
+      // One flow uses one engine from plan to build, so the choice is locked while a flow runs.
+      return state.flow ? state : { ...state, engine: action.engine };
     default:
       return state;
   }

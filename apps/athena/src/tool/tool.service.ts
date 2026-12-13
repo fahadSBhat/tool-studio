@@ -20,7 +20,9 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { and, count, desc, eq, gte, isNull, ne } from 'drizzle-orm';
+import { and, count, desc, eq, gte, inArray, isNull, ne } from 'drizzle-orm';
+import { GENERATOR_BY_ENGINE, MODEL_GENERATORS } from '../agent/agent.contract';
+import type { RunMetrics } from '../agent/agent.contract';
 import type { Base } from '../agent/agent.schemas';
 import { AgentService } from '../agent/agent.service';
 import { DatabaseService } from '../database/database.service';
@@ -95,12 +97,11 @@ export class ToolService {
   async plan(user: AuthUser, dto: PlanToolDto) {
     try {
       const base = dto.toolId ? await this.latestBase(user, dto.toolId) : null;
-      const { outcome, trace } = await this.agent.plan({
-        prompt: dto.prompt,
-        answers: dto.answers,
-        base,
-      });
-      return { ...outcome, trace };
+      const { outcome, trace, metrics } = await this.agent.plan(
+        { prompt: dto.prompt, answers: dto.answers, base },
+        dto.engine,
+      );
+      return { ...outcome, trace, metrics };
     } catch (error) {
       return handleDatabaseError(error, this.logger, 'tool.plan');
     }
@@ -109,7 +110,7 @@ export class ToolService {
   async create(user: AuthUser, dto: BuildToolDto) {
     try {
       await this.assertUnderToolLimit(user);
-      const content = await this.generate(user, dto, null);
+      const { content, metrics } = await this.generate(user, dto, null);
       const head = headline(content);
       return await this.database.db.transaction(async (tx) => {
         const [tool] = await tx
@@ -125,11 +126,11 @@ export class ToolService {
             ...versionValues(content),
             prompt: dto.prompt,
             changeSummary: (dto.plan?.summary ?? 'First version').slice(0, 300),
-            generator: 'gemini',
+            generator: GENERATOR_BY_ENGINE[dto.engine],
             createdBy: user.id,
           })
           .returning();
-        return { tool, version };
+        return { tool, version, metrics };
       });
     } catch (error) {
       return handleDatabaseError(error, this.logger, 'tool.create');
@@ -223,17 +224,18 @@ export class ToolService {
       const tool = await this.ownedTool(user, id);
       const current = await this.versionOf(id, tool.latestVersion);
       const base = baseOf(current);
-      const content = await this.generate(user, dto, base);
+      const { content, metrics } = await this.generate(user, dto, base);
       const summary =
         content.kind === 'SPEC' && base?.tier === 'SPEC'
           ? diffSummary(base.spec, content.spec)
           : (dto.plan?.summary ?? 'Updated the tool').slice(0, 300);
-      return await this.appendVersion(user, tool, {
+      const saved = await this.appendVersion(user, tool, {
         ...content,
         prompt: dto.prompt,
         summary,
-        generator: 'gemini',
+        generator: GENERATOR_BY_ENGINE[dto.engine],
       });
+      return { ...saved, metrics };
     } catch (error) {
       return handleDatabaseError(error, this.logger, 'tool.refine');
     }
@@ -386,7 +388,7 @@ export class ToolService {
     user: AuthUser,
     dto: BuildToolDto,
     base: Base | null,
-  ): Promise<VersionContent> {
+  ): Promise<{ content: VersionContent; metrics: RunMetrics }> {
     await this.assertUnderBuildLimit(user);
     const input = {
       prompt: dto.prompt,
@@ -394,21 +396,24 @@ export class ToolService {
       plan: dto.plan ?? null,
     };
     if (dto.tier === 'CODE') {
-      const built = await this.agent.buildCode({ ...input, base });
-      this.logger.log(`code tool built with ${built.repairs} repair(s)`);
+      const built = await this.agent.buildCode({ ...input, base }, dto.engine);
+      this.logger.log(`code tool built with ${built.repairs} repair(s) (${dto.engine})`);
       return {
-        kind: 'CODE',
-        source: built.source,
-        compiled: built.compiled,
-        manifest: built.manifest,
+        content: {
+          kind: 'CODE',
+          source: built.source,
+          compiled: built.compiled,
+          manifest: built.manifest,
+        },
+        metrics: built.metrics,
       };
     }
-    const built = await this.agent.build({
-      ...input,
-      base: base?.tier === 'SPEC' ? base.spec : null,
-    });
-    this.logger.log(`spec tool built with ${built.repairs} repair(s)`);
-    return { kind: 'SPEC', spec: built.spec };
+    const built = await this.agent.build(
+      { ...input, base: base?.tier === 'SPEC' ? base.spec : null },
+      dto.engine,
+    );
+    this.logger.log(`spec tool built with ${built.repairs} repair(s) (${dto.engine})`);
+    return { content: { kind: 'SPEC', spec: built.spec }, metrics: built.metrics };
   }
 
   /** 404 for missing, deleted or someone else's tool, so ids never leak. */
@@ -454,7 +459,7 @@ export class ToolService {
       .where(
         and(
           eq(toolVersions.createdBy, user.id),
-          eq(toolVersions.generator, 'gemini'),
+          inArray(toolVersions.generator, MODEL_GENERATORS),
           isNull(toolVersions.restoredFrom),
           gte(toolVersions.createdAt, new Date(Date.now() - DAY_MS)),
         ),
