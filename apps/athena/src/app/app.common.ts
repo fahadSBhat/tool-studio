@@ -15,6 +15,7 @@ import { Logger, LoggerModule } from '../logger';
 import { OtpModule } from '../otp/otp.module';
 import { RedisModule } from '../redis/redis.module';
 import { ThrottleModule, ThrottlerGuard } from '../throttle';
+import { ToolModule } from '../tool/tool.module';
 import { UserModule } from '../user/user.module';
 
 type AppModules = {
@@ -45,6 +46,7 @@ export function getAppModules(): AppModules {
       AuthModule,
       UserModule,
       GroupModule,
+      ToolModule,
 
       InfraSettingsModule,
     ],

@@ -1,6 +1,7 @@
 {
   "extends": "@studio/typescript-config/nextjs.json",
   "compilerOptions": {
+    "allowImportingTsExtensions": true,
     "paths": {
       "@/*": ["./src/*"],
       "@studio/iris/components/*": ["../../packages/iris/src/components/*"],

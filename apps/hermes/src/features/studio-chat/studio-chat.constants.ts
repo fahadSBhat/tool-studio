@@ -9,6 +9,7 @@ export const CHAT_TEXT = {
   questionsTitle: 'A few questions first',
   questionsHint: 'Pick an option or type your own answer. Or let me choose for you.',
   answerPlaceholder: 'Type your answer...',
+  dismissError: 'Dismiss error',
   continue: 'Continue',
   delegate: 'You choose for me',
   cancel: 'Cancel',

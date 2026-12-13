@@ -242,20 +242,17 @@ export const QuestionsCard = ({
           <div className="text-sm font-medium">{entry.question}</div>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {entry.options.map((option) => (
-              <button
+              <Button
                 key={option}
                 type="button"
+                size="sm"
+                variant={draft[entry.id] === option ? 'secondary' : 'outline'}
                 aria-pressed={draft[entry.id] === option}
                 onClick={() => setDraft((current) => ({ ...current, [entry.id]: option }))}
-                className={cn(
-                  'rounded-full border px-2.5 py-1 text-xs transition',
-                  draft[entry.id] === option
-                    ? 'border-primary bg-primary/25 text-foreground'
-                    : 'bg-foreground/5 text-muted-foreground hover:border-primary/40',
-                )}
+                className="rounded-full"
               >
                 {option}
-              </button>
+              </Button>
             ))}
           </div>
           <Input
@@ -389,12 +386,13 @@ export const ChatHero = ({ onPick }: { onPick: (text: string) => void }) => (
     <p className="text-muted-foreground mx-auto mt-1 max-w-xs text-sm">{CHAT_TEXT.heroBody}</p>
     <div className="mt-5 space-y-2 text-left">
       {SUGGESTIONS.map((suggestion, index) => (
-        <button
+        <Button
           key={suggestion}
           type="button"
+          variant="outline"
           onClick={() => onPick(suggestion)}
           className={cn(
-            'animate-fade-up bg-foreground/5 text-muted-foreground hover:border-primary/40 hover:bg-primary/10 block w-full rounded-xl border px-3.5 py-2.5 text-sm transition',
+            'animate-fade-up h-auto w-full justify-start px-3.5 py-2.5 text-left font-normal whitespace-normal',
             index === 0 && 'stagger-1',
             index === 1 && 'stagger-2',
             index === 2 && 'stagger-3',
@@ -402,7 +400,7 @@ export const ChatHero = ({ onPick }: { onPick: (text: string) => void }) => (
           )}
         >
           {suggestion}
-        </button>
+        </Button>
       ))}
     </div>
   </div>

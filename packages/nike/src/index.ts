@@ -19,6 +19,7 @@ export {
   SparklesIcon,
   SpinnerIcon,
   TabletIcon,
+  TrashIcon,
   UndoIcon,
   UserIcon,
 } from './icons/lucide';

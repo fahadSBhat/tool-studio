@@ -3,12 +3,6 @@ export const PREVIEW_TEXT = {
   emptyTitle: 'Your tool appears here',
   emptyBody:
     'Describe a small tool on the left. It builds a working page you can refine by chat, version and share.',
-  demoNote: 'Demo preview. Real tools are drawn from a spec once the agent is connected.',
-  demoInputs: 'Inputs',
-  amount: 'Amount',
-  rate: 'Rate (% per year)',
-  months: 'Months',
-  payment: 'Monthly payment',
   idleAddress: 'sandboxed preview',
   reloading: 'Reloading',
   building: 'Building your tool',

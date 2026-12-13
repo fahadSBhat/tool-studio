@@ -16,6 +16,7 @@
   },
   "prettier": "@studio/prettier-config",
   "dependencies": {
+    "@studio/daedalus": "workspace:*",
     "@studio/hephaestus": "workspace:*",
     "@studio/iris": "workspace:*",
     "@studio/nike": "workspace:*",

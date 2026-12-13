@@ -8,6 +8,10 @@ export const STUDIO_TEXT = {
   preview: 'Preview',
 } as const;
 
+export const API_ENDPOINTS = {
+  TOOLS: '/api/v1/tools',
+} as const;
+
 export const PLAN_STEPS = [
   'Reading your request',
   'Checking what is missing',

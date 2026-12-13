@@ -15,6 +15,7 @@ RUN apk add --no-cache curl
 COPY .npmrc package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/athena/package.json apps/athena/package.json
 COPY apps/hermes/package.json apps/hermes/package.json
+COPY packages/daedalus/package.json packages/daedalus/package.json
 COPY packages/eslint-config/package.json packages/eslint-config/package.json
 COPY packages/hephaestus/package.json packages/hephaestus/package.json
 COPY packages/iris/package.json packages/iris/package.json
@@ -26,6 +27,7 @@ RUN pnpm install --frozen-lockfile
 
 # 2. Sources. In docker-compose-dev.yml the repository is bind-mounted over this for live reload.
 COPY apps/athena apps/athena
+COPY packages/daedalus packages/daedalus
 COPY packages/eslint-config packages/eslint-config
 COPY packages/prettier-config packages/prettier-config
 COPY packages/themis packages/themis

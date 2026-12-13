@@ -1,3 +1,5 @@
+import type { ToolSpec } from '@studio/daedalus';
+
 export type Device = 'desktop' | 'tablet' | 'mobile';
 
 export type StudioView = 'chat' | 'preview';
@@ -29,6 +31,7 @@ export type Version = {
   number: number;
   prompt: string;
   plan: Plan;
+  spec: ToolSpec;
   createdAt: string;
 };
 
@@ -42,6 +45,8 @@ export type Flow = {
 };
 
 export type StudioState = {
+  toolId: string | null;
+  error: string | null;
   versions: Version[];
   current: number | null;
   flow: Flow | null;
@@ -57,10 +62,11 @@ export type StudioAction =
   | { type: 'answered'; answers: Answer[] }
   | { type: 'planned'; plan: Plan }
   | { type: 'approved' }
-  | { type: 'built'; version: Version }
+  | { type: 'built'; version: Version; toolId: string }
+  | { type: 'failed'; message: string }
+  | { type: 'dismissError' }
   | { type: 'cancel' }
   | { type: 'preview'; number: number }
-  | { type: 'restore'; number: number; at: string }
   | { type: 'reset' }
   | { type: 'device'; device: Device }
   | { type: 'view'; view: StudioView }

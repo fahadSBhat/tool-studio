@@ -25,6 +25,7 @@
   },
   "prettier": "@studio/prettier-config",
   "dependencies": {
+    "@studio/daedalus": "workspace:*",
     "@studio/themis": "workspace:*",
     "@bull-board/api": "9.14.0",
     "@bull-board/fastify": "9.14.0",
