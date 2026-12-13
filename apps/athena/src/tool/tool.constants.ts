@@ -7,3 +7,8 @@ export const MAX_RECORD_BYTES = 16384;
 export const MAX_TOOLS_GUEST = 100;
 export const MAX_TOOLS_MEMBER = 1000;
 export const MAX_PROMPT_LENGTH = 4000;
+
+/** Guardrails: each person's daily allowance of model-built versions, and how fast they may save results. */
+export const MAX_BUILDS_PER_DAY_GUEST = 20;
+export const MAX_BUILDS_PER_DAY_MEMBER = 100;
+export const MAX_RECORD_WRITES_PER_MINUTE = 30;

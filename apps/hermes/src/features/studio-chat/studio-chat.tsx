@@ -129,6 +129,7 @@ export const StudioChat = ({
                 {flow.stage === 'review' && flow.plan ? (
                   <PlanCard
                     plan={flow.plan}
+                    tier={flow.tier}
                     onBuild={() => dispatch({ type: 'approved' })}
                     onCancel={cancel}
                   />

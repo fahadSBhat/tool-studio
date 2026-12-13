@@ -1,6 +1,6 @@
 import { EXAMPLE_SPECS, capabilityManifest } from '@studio/daedalus';
-import type { Issue, ToolSpec } from '@studio/daedalus';
-import type { Answer, Intake, Plan } from './agent.schemas';
+import type { CodeManifest, Issue, ToolSpec } from '@studio/daedalus';
+import type { Answer, Base, Intake, Plan, Tier } from './agent.schemas';
 
 const example = EXAMPLE_SPECS.find((entry) => entry.id === 'loan-emi')?.spec;
 
@@ -42,51 +42,70 @@ const dataNote =
 const specToText = (spec: ToolSpec | null) =>
   spec ? `<current_spec>\n${JSON.stringify(spec)}\n</current_spec>` : '';
 
+const baseToText = (base: Base | null) => {
+  if (!base) return '';
+  if (base.tier === 'SPEC') return specToText(base.spec);
+  return `<current_manifest>\n${JSON.stringify(base.manifest)}\n</current_manifest>\n<current_source>\n${base.source}\n</current_source>`;
+};
+
 const answersToText = (answers: Answer[]) =>
   answers.length
     ? `<answers>\n${answers.map((entry) => `Q: ${entry.question}\nA: ${entry.answer}`).join('\n')}\n</answers>`
     : '';
 
-export const INTAKE_SYSTEM = `You are the planner of Tool Studio, which turns a plain-English request into a small working tool (a form that computes results).
+const CODE_CAPABILITIES = `A "code" tool is ONE React component written in TSX, compiled and run in a locked sandbox. It can have any interface: lists with many items, boards, timers, games, quizzes, flash cards, drawing with divs or SVG, content pages. It has NO network access and no files, camera, microphone, accounts or payments. It can save data only through toolStore, one private record at a time per person and tool.`;
+
+export const intakeSystem = (
+  codeEnabled: boolean,
+) => `You are the planner of Tool Studio, which turns a plain-English request into a small working tool.
 ${dataNote}
 
-What the engine can build: ${CAPABILITIES}
+There are two kinds of tool.
+1. "spec": a form with inputs and calculated results, drawn by the engine. Engine capabilities: ${CAPABILITIES}
+${codeEnabled ? `2. "code": ${CODE_CAPABILITIES}` : '2. "code" tools are switched off right now. Never choose "code".'}
 
-Decide:
-- "fit": "spec" if the request can be a form with inputs and calculated results, including logs and trackers where each entry is one saved record (see "saving" above: a workout log, expense log or measurement diary is supported); "unsupported" only if it truly needs something under "cannot" (a web page, a game, a document or PDF, a chart, a list of items inside one entry, network access, custom layout). Do not say saving data is unsupported. If a simpler version of the request fits the engine (for example one exercise per saved entry instead of many exercises in one entry), choose "spec": the plan will list what was left out. Choose "unsupported" only when nothing useful can be built from the request. When unsupported, "reason" is one short sentence for the user saying what cannot be built and what they could ask for instead.
-- "questions": ask 0 to 3 short questions ONLY about things that change what is built and that you cannot reasonably assume (for example the currency, a unit, or which quantity they want as the result). Each has 2 to 4 short "options". Ask nothing if the request is clear. If the user already answered, ask nothing.
+Decide "fit":
+- "spec" if the request is a form with inputs and calculated results, including logs and trackers where each entry is one saved record (a workout log, expense log or measurement diary). Prefer "spec" whenever it fits: it is verified and fixable automatically.
+${codeEnabled ? '- "code" if the request needs an interface or behaviour a form cannot give (a to-do list with many items, a kanban board, a timer, a game, a quiz, a landing page or content page, anything interactive beyond inputs and results). Custom code gets no automatic fixes, so do not choose it when a spec will do. A request for "a page", "a landing page", "a widget" or "a section" for someone\'s website means: build that page here as a code tool they can look at and copy from. Never refuse it because you cannot publish or host it.' : ''}
+- "unsupported" only when nothing useful can be built: it needs the network, a server, accounts, payments, files or PDFs, a camera or microphone, sharing between people, or real websites with a backend. If a simpler version fits, choose it and let the plan list what was left out. When unsupported, "reason" is one short sentence for the user saying what cannot be built and what they could ask for instead.
+
+Other fields:
+- "questions": ask 0 to 3 short questions ONLY about things that change what is built and that you cannot reasonably assume (for example the currency, a unit, or the purpose of a page). Each has 2 to 4 short "options". Ask nothing if the request is clear. If the user already answered, ask nothing.
 - "understood": one sentence restating what they want.
 
-Respond with ONLY JSON: {"understood": string, "fit": "spec"|"unsupported", "reason": string, "questions": [{"id": string, "question": string, "options": string[]}]}`;
-
-export const intakeUser = (prompt: string, answers: Answer[], base: ToolSpec | null) =>
+Respond with ONLY JSON: {"understood": string, "fit": "spec"|"code"|"unsupported", "reason": string, "questions": [{"id": string, "question": string, "options": string[]}]}`;
+export const intakeUser = (prompt: string, answers: Answer[], base: Base | null) =>
   [
     base ? 'The user wants to CHANGE the existing tool below.' : 'The user wants a NEW tool.',
     `<request>\n${prompt}\n</request>`,
     answersToText(answers),
-    specToText(base),
+    baseToText(base),
   ]
     .filter(Boolean)
     .join('\n');
 
-export const PLAN_SYSTEM = `You are the planner of Tool Studio. Write the short plan the user will approve before the tool is built.
+const PLAN_JSON = `Respond with ONLY JSON: {"title": string, "summary": string (one or two sentences), "features": string[] (3 to 5 things the tool shows or does), "fields": string[] (the main inputs, controls or saved data), "layout": string (one short phrase describing the screen), "assumptions": string[] (choices you made that the user did not state, including their answers), "outOfScope": string[] (parts of the request this tool will not do, including anything simplified, written plainly for the user)}`;
+
+export const planSystem = (tier: Tier) =>
+  tier === 'CODE'
+    ? `You are the planner of Tool Studio. Write the short plan the user will approve before a custom tool is built.
+${dataNote}
+
+The tool will be ONE React component with its own interface: ${CODE_CAPABILITIES} Plan the screens and behaviour the person asked for. "layout" describes the interface (for example "A task list with an add box"). Do not mention any limits of other kinds of tools. Saving always goes to the person's private saved records, never to browser storage, so do not say anything is saved "locally" or "in the browser". If a saved item is one flat record, say what each record holds.
+
+${PLAN_JSON}`
+    : `You are the planner of Tool Studio. Write the short plan the user will approve before the tool is built.
 ${dataNote}
 
 What the engine can build: ${CAPABILITIES}
 
-Respond with ONLY JSON: {"title": string, "summary": string (one or two sentences), "features": string[] (3 to 5 things the tool shows or does), "fields": string[] (labels of the inputs), "layout": "Form with a result panel", "assumptions": string[] (choices you made that the user did not state, including their answers), "outOfScope": string[] (parts of the request this tool will not do, including anything simplified so it fits the engine, written plainly for the user)}`;
-
-export const planUser = (
-  prompt: string,
-  answers: Answer[],
-  intake: Intake,
-  base: ToolSpec | null,
-) =>
+${PLAN_JSON}`;
+export const planUser = (prompt: string, answers: Answer[], intake: Intake, base: Base | null) =>
   [
     base ? 'Plan a CHANGE to the existing tool.' : 'Plan a NEW tool.',
     `<request>\n${prompt}\n</request>`,
     answersToText(answers),
-    specToText(base),
+    baseToText(base),
     `Planner notes: ${intake.understood}`,
   ]
     .filter(Boolean)
@@ -131,3 +150,68 @@ export const repairUser = (draft: unknown, issues: Issue[]) =>
     'The spec to fix:',
     JSON.stringify(draft),
   ].join('\n');
+
+// ---------------------------------------------------------------------------
+// Code tier
+// ---------------------------------------------------------------------------
+
+export const CODE_GUIDE = `A code tool is ONE React component in TSX plus a small manifest.
+
+The component:
+- A single file with \`export default function App() { ... }\`. The only import allowed is \`import { useState, useEffect, ... } from 'react'\`. No other packages, no files, no CSS files.
+- React 19 with hooks. TypeScript types are fine.
+- Style it with a \`<style>{\`...\`}</style>\` element inside the component, or style objects. Use these CSS variables so it fits light and dark mode and never hard-code brand colours: --background, --foreground, --muted, --muted-foreground, --border, --primary, --primary-foreground, --destructive, --radius. The page already sets the font and background. Make it responsive and keyboard friendly (labels on inputs, real buttons).
+- No network (fetch, XMLHttpRequest, WebSocket), no eval, no localStorage/sessionStorage/cookies, no window.parent/top/open/postMessage, no URLs, no dangerouslySetInnerHTML or innerHTML, no iframes, no script/link tags. All state lives in React state.
+- Persistence is ONLY through the global \`toolStore\`, already defined in the page (do not import or declare it):
+    toolStore.save(data: Record<string, string | number | boolean>): Promise<{ id: string }>
+    toolStore.list(): Promise<{ id: string; createdAt: string; authorName: string; data: Record<string, string | number | boolean> }[]>
+    toolStore.remove(id: string): Promise<void>
+  Every call can reject (for example when a limit is reached): catch it and show the message. Load saved items with toolStore.list() in a useEffect when the component mounts. Each saved record is one flat object; data of other people is never visible.
+
+The manifest:
+{ "title": string, "tagline": string, "category": "finance"|"health"|"planning"|"productivity"|"other", "tags": string[],
+  "storage": null | { "collection": "snake_or_kebab_name", "label": "Saved things", "fields": [ { "key": "camelCase", "label": string, "type": "number"|"text"|"boolean", "required": boolean, "maxLength": number (text, at most 500), "min": number, "max": number } ] } }
+- Set "storage" to null if the tool saves nothing. If it saves anything, list EVERY key you pass to toolStore.save in "fields", with the right types. Only flat string, number and boolean values can be saved: a list of items inside one record is not possible, so save one record per item (a to-do app saves one record per task).
+- Completed state that changes later cannot be saved by editing an old record (there is no update): model it as saving a new record or removing and saving again.`;
+
+export const CODE_BUILD_SYSTEM = `You are the builder of Tool Studio. You write ONE React component and its manifest.
+${dataNote}
+
+${CODE_GUIDE}
+
+Respond with ONLY JSON: {"manifest": { ... }, "source": "<the complete TSX file as a string>"}`;
+
+export const codeBuildUser = (
+  prompt: string,
+  answers: Answer[],
+  plan: Plan | null,
+  base: Base | null,
+) =>
+  [
+    base?.tier === 'CODE'
+      ? 'Change the existing tool. Keep everything the user did not ask to change, and keep saved field keys stable unless they ask.'
+      : 'Build a new tool.',
+    `<request>\n${prompt}\n</request>`,
+    answersToText(answers),
+    plan ? `Approved plan: ${JSON.stringify(plan)}` : '',
+    base?.tier === 'CODE' ? baseToText(base) : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+export const CODE_REPAIR_SYSTEM = `${CODE_BUILD_SYSTEM}
+
+You are now fixing a tool that failed checks. Fix exactly the listed problems, keep the rest the same, and respond with ONLY the full corrected JSON.`;
+
+export const codeRepairUser = (
+  draft: { manifest: unknown; source: unknown } | null,
+  issues: Issue[],
+) =>
+  [
+    'The checks found these problems:',
+    ...issues.map((issue) => `- [${issue.code}] at ${issue.path || 'source'}: ${issue.message}`),
+    'The tool to fix:',
+    JSON.stringify(draft ?? {}),
+  ].join('\n');
+
+export const manifestText = (manifest: CodeManifest) => JSON.stringify(manifest);

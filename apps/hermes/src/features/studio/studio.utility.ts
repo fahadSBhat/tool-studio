@@ -1,4 +1,4 @@
-import type { ToolSpec } from '@studio/daedalus';
+import type { CodeManifest, ToolSpec } from '@studio/daedalus';
 
 import type { ToolWithVersion } from '@/schemas/tool';
 import type { Plan, Version } from '@/types/studio';
@@ -17,10 +17,36 @@ export const planFromSpec = (spec: ToolSpec): Plan => ({
 export const errorText = (error: unknown) =>
   error instanceof Error && error.message ? error.message : 'Something went wrong. Try again.';
 
-export const versionFromApi = ({ version }: ToolWithVersion): Version => ({
-  number: version.number,
-  prompt: version.restoredFrom === null ? version.prompt : `Restored v${version.restoredFrom}`,
-  plan: planFromSpec(version.spec),
-  spec: version.spec,
-  createdAt: version.createdAt,
+const manifestPlan = (manifest: CodeManifest): Plan => ({
+  title: manifest.title,
+  summary: manifest.tagline ?? manifest.title,
+  features: manifest.storage ? [manifest.storage.label] : [],
+  fields: manifest.storage?.fields.map((field) => field.label) ?? [],
+  layout: 'Custom interface in a sandbox',
+  assumptions: [],
+  outOfScope: [],
 });
+
+export const versionFromApi = ({ version }: ToolWithVersion): Version => {
+  const prompt =
+    version.restoredFrom === null ? version.prompt : `Restored v${version.restoredFrom}`;
+  if (version.kind === 'CODE') {
+    return {
+      kind: 'CODE',
+      number: version.number,
+      prompt,
+      plan: manifestPlan(version.manifest),
+      compiled: version.compiled,
+      manifest: version.manifest,
+      createdAt: version.createdAt,
+    };
+  }
+  return {
+    kind: 'SPEC',
+    number: version.number,
+    prompt,
+    plan: planFromSpec(version.spec),
+    spec: version.spec,
+    createdAt: version.createdAt,
+  };
+};

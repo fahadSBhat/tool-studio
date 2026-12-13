@@ -14,6 +14,7 @@ export const useStudioFlow = () => {
   const prompt = state.flow?.prompt;
   const answers = state.flow?.answers;
   const { reviewPlan } = state;
+  const flowTier = state.flow?.tier;
 
   useEffect(() => {
     if (!stage) return;
@@ -30,7 +31,8 @@ export const useStudioFlow = () => {
         if (cancelled) return;
         if (outcome.status === 'questions')
           return dispatch({ type: 'asked', questions: outcome.questions });
-        if (outcome.status === 'plan') return dispatch({ type: 'planned', plan: outcome.plan });
+        if (outcome.status === 'plan')
+          return dispatch({ type: 'planned', plan: outcome.plan, tier: outcome.tier });
         return dispatch({ type: 'failed', message: outcome.message });
       })
       .catch((error: unknown) => {
@@ -41,16 +43,20 @@ export const useStudioFlow = () => {
     };
   }, [stage, prompt, answers, toolId]);
   useEffect(() => {
-    if (stage !== 'review' || reviewPlan) return;
+    // Custom code always needs an explicit yes, even when plan review is switched off.
+    if (stage !== 'review' || reviewPlan || flowTier === 'CODE') return;
     dispatch({ type: 'approved' });
-  }, [stage, reviewPlan]);
+  }, [stage, reviewPlan, flowTier]);
 
   const plan = state.flow?.plan;
+  const tier = state.flow?.tier ?? 'SPEC';
   useEffect(() => {
     if (stage !== 'building' || !prompt) return;
     let cancelled = false;
     const given = answers ?? [];
-    const run = toolId ? refineTool(toolId, prompt, given, plan) : createTool(prompt, given, plan);
+    const run = toolId
+      ? refineTool(toolId, prompt, given, plan, tier)
+      : createTool(prompt, given, plan, tier);
     run
       .then((result) => {
         if (cancelled) return;
@@ -63,7 +69,7 @@ export const useStudioFlow = () => {
     return () => {
       cancelled = true;
     };
-  }, [stage, prompt, answers, plan, toolId]);
+  }, [stage, prompt, answers, plan, tier, toolId]);
 
   const answer = (entries: Answer[]) => dispatch({ type: 'answered', answers: entries });
 

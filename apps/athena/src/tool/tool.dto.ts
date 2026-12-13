@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { answersSchema, planSchema } from '../agent/agent.schemas';
+import { answersSchema, planSchema, tierSchema } from '../agent/agent.schemas';
 import { MAX_PROMPT_LENGTH } from './tool.constants';
 
 const prompt = z.string().trim().min(3).max(MAX_PROMPT_LENGTH);
@@ -17,6 +17,8 @@ export const buildToolSchema = z.strictObject({
   prompt,
   answers: answersSchema,
   plan: planSchema.optional(),
+  /** SPEC for a form-and-result tool, CODE for a custom React component. Comes from the planner. */
+  tier: tierSchema.default('SPEC'),
 });
 export type BuildToolDto = z.output<typeof buildToolSchema>;
 
@@ -34,9 +36,13 @@ export type VersionParams = z.output<typeof versionParamsSchema>;
 export const recordParamsSchema = z.strictObject({ id: z.uuid(), recordId: z.uuid() });
 export type RecordParams = z.output<typeof recordParamsSchema>;
 
+const scalar = z.union([z.number(), z.boolean(), z.string()]);
+
+/** Form-and-result tools send inputs and extra; code tools send data, checked against their manifest. */
 export const createRecordSchema = z.strictObject({
-  inputs: z.record(z.string(), z.union([z.number(), z.boolean(), z.string()])).optional(),
-  extra: z.record(z.string(), z.union([z.number(), z.boolean(), z.string()])).optional(),
+  inputs: z.record(z.string(), scalar).optional(),
+  extra: z.record(z.string(), scalar).optional(),
+  data: z.record(z.string(), z.unknown()).optional(),
 });
 export type CreateRecordDto = z.output<typeof createRecordSchema>;
 

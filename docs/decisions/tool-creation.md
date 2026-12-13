@@ -57,3 +57,33 @@
 - **Date:** 2026-12-13
 - **Decision:** the capability list given to the model says explicitly that logs and trackers are supported as one saved record per entry, and that a to-do list (many items in one record), a web page, PDFs, charts and dates are not. When a simpler version fits, the planner chooses it and lists what it left out under "out of scope" instead of refusing.
 - **Why:** the first version told a user that "a tracker for my gym workouts" needed unsupported data storage, which was wrong, and refused a request a single-entry form could serve.
+
+## 016. Custom tools are React TSX compiled with esbuild, never single-file HTML
+
+- **Date:** 2026-12-13
+- **Decision:** when the form engine cannot express a request, the agent writes one TSX file (only `import ... from 'react'`, `export default function App()`) with a manifest describing the saved record. The server scans it (`scanCode`), compiles it with esbuild and stores source, compiled output and manifest on the version. The user must consent on the plan card. A kill switch `tools.codeTierEnabled` in `infra_settings` turns the tier off.
+- **Why:** the product owner rejected single-file HTML. React gives real components and a checkable import surface. Code cannot be verified like a spec, so consent and the sandbox carry the safety.
+
+## 017. Code tools run in a locked iframe, talking to the host through a validated bridge
+
+- **Date:** 2026-12-13
+- **Decision:** `sandbox="allow-scripts allow-forms"`, a strict CSP meta tag (no network, `form-action 'none'`), no same-origin, popups, modals or top navigation. `allow-forms` is needed or React `onSubmit` never fires; the CSP stops any form from sending. The only way out is `toolStore.save/list/remove` through a bridge that checks the message source, origin `null`, shape, 20 KB size and 20 calls per 10 s. The React runtime is served by the API at `GET /api/v1/tools/runtime`.
+- **Why:** model-written code is untrusted. Live probes of fetch, XHR, images, websockets, cookies, storage, parent access, navigation, popups, alerts, eval and form posts were all blocked.
+
+## 018. Saved records are private per user and tool, with write guardrails
+
+- **Date:** 2026-12-13
+- **Decision:** records are scoped by owner and author, so another user gets 404. Only flat records matching the manifest are accepted (`validateCodeRecord`). Limits: 30 writes per minute per user, 5000 records per author per tool, 16 KB per record, and a daily cap on model-built versions (guest 20, member 100; restores are free).
+- **Why:** the sandbox is the only caller we cannot trust, so the server enforces the schema and the rate itself.
+
+## 019. Code builds use the fast model
+
+- **Date:** 2026-12-13
+- **Decision:** `CODE_MODEL_TIER = 'fast'`, with 16384 output tokens.
+- **Why:** the strong model took 34 to 158 s on code builds (thinking tokens, hitting the token cap); the fast model took 6 to 9 s with comparable results on the to-do test.
+
+## 020. Agent evals use an LLM as judge with a fixed pass rule
+
+- **Date:** 2026-12-13
+- **Decision:** `pnpm --filter @studio/athena eval` runs 23 cases through the real agent and scores tier choice, repairs, render smoke and a judge on relevance, completeness, correctness, usability and safety. The pass rule is fixed in code, not left to the judge. Reports go to `apps/athena/evals/reports/` (gitignored).
+- **Why:** prompt and model changes need a number, not an impression. The free Gemini tier rate-limits, so the runner retries with backoff and reports errors separately from failures.

@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   HttpCode,
   Param,
   Patch,
@@ -11,6 +12,7 @@ import {
   Req,
 } from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
+import { getRuntime } from '../agent/agent.compile';
 import { ZodValidationPipe } from '../pipes';
 import { paginationQuerySchema, uuidSchema } from '../utilities/schemas';
 import type { PaginationQuery } from '../utilities/schemas';
@@ -61,6 +63,13 @@ export class ToolController {
     @Query(new ZodValidationPipe(paginationQuerySchema)) query: PaginationQuery,
   ) {
     return this.toolService.list(request.user, query);
+  }
+
+  /** React for the sandbox page, bundled once. Declared before :id so it is not read as an id. */
+  @Get('runtime')
+  @Header('Cache-Control', 'private, max-age=3600')
+  runtime() {
+    return getRuntime();
   }
 
   @Get(':id')
