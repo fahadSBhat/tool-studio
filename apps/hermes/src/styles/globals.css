@@ -1,0 +1,4 @@
+@import '@studio/iris/global.css';
+
+/* Tailwind scans this app's sources (the UI kit adds its own). */
+@source '../';

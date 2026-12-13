@@ -1,0 +1,10 @@
+node_modules
+dist
+.next
+.turbo
+coverage
+.yarn
+yarn.lock
+drizzle/meta
+bruno
+next-env.d.ts

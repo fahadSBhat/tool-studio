@@ -1,0 +1,134 @@
+# Local backend stack. From the repository root:
+#   pnpm dev:backend      (everything)    pnpm dev:athena (API + pg + redis)
+# Settings come from apps/athena/.env.example, overridden by apps/athena/.env if it exists.
+# The database credentials below must match the pg service, so they are set from one place.
+name: studio-athena
+
+x-athena: &athena
+  build:
+    context: ../..
+    dockerfile: docker/athena/Dockerfile
+    target: development
+  image: studio/athena:dev
+  working_dir: /usr/src/app
+  env_file:
+    - path: ../../apps/athena/.env.example
+    - path: ../../apps/athena/.env
+      required: false
+  environment: &athena-environment
+    NODE_ENV: development
+    DATABASE_HOST: pg
+    DATABASE_PORT: "5432"
+    DATABASE_USER: ${DATABASE_USER:-studio}
+    DATABASE_PASSWORD: ${DATABASE_PASSWORD:-studio-dev-password}
+    DATABASE_NAME: ${DATABASE_NAME:-athena}
+    REDIS_HOST: redis
+    REDIS_PORT: "6379"
+  volumes:
+    - ../..:/usr/src/app
+    # Keep the container's own (musl) node_modules instead of the host's.
+    - node_modules:/usr/src/app/node_modules
+    - athena_node_modules:/usr/src/app/apps/athena/node_modules
+  depends_on:
+    pg:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
+services:
+  athena:
+    <<: *athena
+    container_name: studio_athena
+    command: ["pnpm", "--filter", "@studio/athena", "dev"]
+    ports:
+      - "3000:3000"
+    environment:
+      <<: *athena-environment
+      PORT: "3000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "-q",
+          "-O",
+          "/dev/null",
+          "http://127.0.0.1:3000/api/v1/health",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  worker:
+    <<: *athena
+    container_name: studio_athena_worker
+    command: ["pnpm", "--filter", "@studio/athena", "dev:worker"]
+
+  cron:
+    <<: *athena
+    container_name: studio_athena_cron
+    command: ["pnpm", "--filter", "@studio/athena", "dev:cron"]
+
+  # Applies the SQL in apps/athena/drizzle. Run `pnpm --filter @studio/athena db:generate` first on a fresh checkout.
+  migration:
+    <<: *athena
+    container_name: studio_athena_migration
+    command: ["pnpm", "--filter", "@studio/athena", "db:migrate"]
+    restart: "no"
+    depends_on:
+      pg:
+        condition: service_healthy
+
+  studio:
+    <<: *athena
+    container_name: studio_athena_studio
+    command:
+      [
+        "pnpm",
+        "--filter",
+        "@studio/athena",
+        "db:studio",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "4983",
+      ]
+    ports:
+      - "127.0.0.1:4983:4983"
+    depends_on:
+      pg:
+        condition: service_healthy
+
+  pg:
+    container_name: studio_athena_postgres
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ${DATABASE_USER:-studio}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-studio-dev-password}
+      POSTGRES_DB: ${DATABASE_NAME:-athena}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    container_name: studio_athena_redis
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pg_data:
+  node_modules:
+  athena_node_modules:

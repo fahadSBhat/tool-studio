@@ -1,0 +1,42 @@
+{
+  "name": "tool-studio",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev --filter=!@studio/athena",
+    "dev:app": "pnpm --filter @studio/hermes dev",
+    "lint": "turbo run lint",
+    "lint:fix": "turbo run lint:fix",
+    "format": "turbo run format",
+    "format:fix": "turbo run format:fix",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "dev:athena": "docker compose -f ./docker/athena/docker-compose-dev.yml up -d athena",
+    "dev:studio": "docker compose -f ./docker/athena/docker-compose-dev.yml up -d studio",
+    "dev:cron": "docker compose -f ./docker/athena/docker-compose-dev.yml up -d cron",
+    "dev:worker": "docker compose -f ./docker/athena/docker-compose-dev.yml up -d worker",
+    "dev:migration": "docker compose -f ./docker/athena/docker-compose-dev.yml up migration",
+    "dev:backend": "docker compose -f ./docker/athena/docker-compose-dev.yml up -d athena worker cron",
+    "build:athena": "docker compose -f ./docker/athena/docker-compose-dev.yml build",
+    "stop:athena": "docker compose -f ./docker/athena/docker-compose-dev.yml down",
+    "list:containers": "docker ps --format '{{.ID}} {{.Names}}'",
+    "logs:athena": "docker logs -f studio_athena",
+    "logs:worker": "docker logs -f studio_athena_worker",
+    "logs:cron": "docker logs -f studio_athena_cron",
+    "kill:docker": "docker compose -f ./docker/athena/docker-compose-dev.yml kill",
+    "prepare": "husky",
+    "script:user": "pnpm --filter @studio/athena script:user"
+  },
+  "devDependencies": {
+    "husky": "9.1.7",
+    "lint-staged": "17.6.3",
+    "prettier": "3.10.2",
+    "turbo": "2.11.14",
+    "typescript": "7.0.2"
+  }
+}

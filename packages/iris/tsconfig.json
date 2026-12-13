@@ -1,0 +1,11 @@
+{
+  "extends": "@studio/typescript-config/react-library.json",
+  "compilerOptions": {
+    "paths": {
+      "@studio/iris/components/*": ["./src/components/*"],
+      "@studio/iris/lib/*": ["./src/lib/*"],
+      "@studio/iris/hooks/*": ["./src/hooks/*"]
+    }
+  },
+  "include": ["src"]
+}

@@ -1,0 +1,15 @@
+node_modules
+dist
+.next
+.turbo
+coverage
+*.tsbuildinfo
+
+# env (examples are committed)
+.env
+.env.*
+!.env.example
+
+.DS_Store
+*.log
+apps/*/AGENTS.md

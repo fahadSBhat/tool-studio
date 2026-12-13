@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/.turbo
+**/coverage
+**/.next
+.git
+.yarn/cache
+.yarn/unplugged
+.yarn/install-state.gz
+**/.env
+**/.env.*
+!**/.env.example
