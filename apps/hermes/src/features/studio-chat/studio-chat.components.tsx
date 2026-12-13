@@ -204,6 +204,14 @@ export const PlanBody = ({ plan }: { plan: Plan }) => (
     ) : null}
     <Section title={CHAT_TEXT.layout}>
       <p className="text-muted-foreground text-sm">{plan.layout}</p>
+      {plan.sketch?.trim() ? (
+        <pre
+          aria-label={CHAT_TEXT.sketchLabel}
+          className="bg-background/40 text-foreground mt-2 max-w-full overflow-x-auto rounded-lg border p-3 font-mono text-xs leading-snug"
+        >
+          {plan.sketch.trim()}
+        </pre>
+      ) : null}
     </Section>
     {plan.assumptions.length ? (
       <div className="border-warning/25 bg-warning/10 mt-3 rounded-lg border p-2.5">

@@ -92,7 +92,7 @@ export const intakeUser = (prompt: string, answers: Answer[], base: Base | null)
     .filter(Boolean)
     .join('\n');
 
-const PLAN_JSON = `Respond with ONLY JSON: {"title": string, "summary": string (one or two sentences), "features": string[] (3 to 5 things the tool shows or does), "fields": string[] (the main inputs, controls or saved data), "layout": string (one short phrase describing the screen), "assumptions": string[] (choices you made that the user did not state, including their answers), "outOfScope": string[] (parts of the request this tool will not do, including anything simplified, written plainly for the user)}`;
+const PLAN_JSON = `Respond with ONLY JSON: {"title": string, "summary": string (one or two sentences), "features": string[] (3 to 5 things the tool shows or does), "fields": string[] (the main inputs, controls or saved data), "layout": string (one short phrase describing the screen), "sketch": string (a small plain-text wireframe of the screen, at most 12 lines of at most 40 characters, drawn with + - | and words in [brackets] for buttons and inputs, followed by a blank line and ONE flow line such as "Enter values -> See result -> Save"; use \\n for line breaks, no markdown fences), "assumptions": string[] (choices you made that the user did not state, including their answers), "outOfScope": string[] (parts of the request this tool will not do, including anything simplified, written plainly for the user)}`;
 
 export const planSystem = (tier: Tier) =>
   tier === 'CODE'
