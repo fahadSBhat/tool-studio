@@ -7,3 +7,8 @@ allowBuilds:
   argon2: true
   esbuild: true
   msgpackr-extract: true
+  # Pulled in by @google/adk. Declined on purpose: ADK runs here with in-memory sessions and no
+  # database, so none of their install scripts are needed.
+  "@google/genai": false
+  protobufjs: false
+  sqlite3: false

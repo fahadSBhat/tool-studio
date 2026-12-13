@@ -33,11 +33,26 @@ export type Plan = {
 
 export type Tier = 'SPEC' | 'CODE';
 
+/** Which framework runs the planner and builder. */
+export type Engine = 'langgraph' | 'adk';
+
+/** What one planner or builder run cost, as the server measured it. */
+export type RunMetrics = {
+  engine: Engine;
+  durationMs: number;
+  llmCalls: number;
+  inputTokens: number;
+  outputTokens: number;
+  repairs: number;
+};
+
 type VersionBase = {
   number: number;
   prompt: string;
   plan: Plan;
   createdAt: string;
+  /** Present on versions built in this session; restores run no agent, so they have none. */
+  metrics?: RunMetrics;
 };
 
 export type Version =
@@ -51,6 +66,8 @@ export type Flow = {
   plan?: Plan;
   /** What the planner decided to build: a form-and-result tool or custom code. */
   tier?: Tier;
+  /** What the planning step cost. */
+  planMetrics?: RunMetrics;
   seconds: number;
 };
 
@@ -65,6 +82,7 @@ export type StudioState = {
   device: Device;
   view: StudioView;
   reviewPlan: boolean;
+  engine: Engine;
 };
 
 export type StudioAction =
@@ -72,7 +90,7 @@ export type StudioAction =
   | { type: 'tick' }
   | { type: 'asked'; questions: Question[] }
   | { type: 'answered'; answers: Answer[] }
-  | { type: 'planned'; plan: Plan; tier: Tier }
+  | { type: 'planned'; plan: Plan; tier: Tier; metrics?: RunMetrics }
   | { type: 'approved' }
   | { type: 'built'; version: Version; toolId: string }
   | { type: 'failed'; message: string }
@@ -83,4 +101,5 @@ export type StudioAction =
   | { type: 'reset' }
   | { type: 'device'; device: Device }
   | { type: 'view'; view: StudioView }
-  | { type: 'reviewPlan'; value: boolean };
+  | { type: 'reviewPlan'; value: boolean }
+  | { type: 'engine'; engine: Engine };

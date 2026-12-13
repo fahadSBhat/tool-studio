@@ -130,6 +130,7 @@ export const StudioChat = ({
                   <PlanCard
                     plan={flow.plan}
                     tier={flow.tier}
+                    metrics={flow.planMetrics}
                     onBuild={() => dispatch({ type: 'approved' })}
                     onCancel={cancel}
                   />
@@ -178,6 +179,8 @@ export const StudioChat = ({
         modeLabel={modeLabel}
         reviewPlan={reviewPlan}
         onReviewPlan={(value) => dispatch({ type: 'reviewPlan', value })}
+        engine={state.engine}
+        onEngine={(engine) => dispatch({ type: 'engine', engine })}
       />
     </section>
   );

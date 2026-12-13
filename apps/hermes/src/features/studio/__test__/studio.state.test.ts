@@ -139,3 +139,46 @@ describe('versions', () => {
     expect(state.reviewPlan).toBe(false);
   });
 });
+
+describe('engine choice', () => {
+  const metrics = {
+    engine: 'adk' as const,
+    durationMs: 2100,
+    llmCalls: 2,
+    inputTokens: 900,
+    outputTokens: 300,
+    repairs: 0,
+  };
+
+  it('defaults to LangGraph', () => {
+    expect(initialStudioState.engine).toBe('langgraph');
+  });
+
+  it('switches engine when nothing is running', () => {
+    const state = studioReducer(initialStudioState, { type: 'engine', engine: 'adk' });
+
+    expect(state.engine).toBe('adk');
+  });
+
+  it('ignores a switch while a flow runs, so plan and build use one engine', () => {
+    const running = studioReducer(initialStudioState, { type: 'submit', prompt: 'x' });
+
+    const state = studioReducer(running, { type: 'engine', engine: 'adk' });
+
+    expect(state.engine).toBe('langgraph');
+  });
+
+  it('keeps the engine when starting a new app', () => {
+    const state = studioReducer({ ...withVersions(2), engine: 'adk' }, { type: 'reset' });
+
+    expect(state.engine).toBe('adk');
+  });
+
+  it('keeps what the planning step cost for the plan card', () => {
+    const planning = studioReducer(initialStudioState, { type: 'submit', prompt: 'x' });
+
+    const state = studioReducer(planning, { type: 'planned', plan, tier: 'SPEC', metrics });
+
+    expect(state.flow).toMatchObject({ stage: 'review', planMetrics: metrics });
+  });
+});

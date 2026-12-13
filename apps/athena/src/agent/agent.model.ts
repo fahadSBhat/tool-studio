@@ -42,7 +42,14 @@ const textOf = (content: unknown): string => {
 export type ModelIds = Record<ModelTier, string>;
 
 /** Real Gemini calls. The model ids come from the caller (infra settings), never from this file. */
-export const createGeminiCaller = (apiKey: string, models: ModelIds): JsonCaller => {
+export type UsageListener = (usage: { input: number; output: number }) => void;
+
+export const createGeminiCaller = (
+  apiKey: string,
+  models: ModelIds,
+  /** Called after every model call with its token counts, so a run can report what it cost. */
+  onUsage?: UsageListener,
+): JsonCaller => {
   const cache = new Map<ModelTier, ChatGoogleGenerativeAI>();
   const modelFor = (tier: ModelTier) => {
     let model = cache.get(tier);
@@ -63,6 +70,10 @@ export const createGeminiCaller = (apiKey: string, models: ModelIds): JsonCaller
   return async ({ tier, system, user }) => {
     const reply = await modelFor(tier).invoke([new SystemMessage(system), new HumanMessage(user)], {
       signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
+    });
+    onUsage?.({
+      input: reply.usage_metadata?.input_tokens ?? 0,
+      output: reply.usage_metadata?.output_tokens ?? 0,
     });
     const finish = reply.response_metadata?.finishReason as string | undefined;
     if (finish === 'MAX_TOKENS') throw new AgentJsonError('The model reply was cut off');

@@ -33,6 +33,8 @@ export const CHAT_TEXT = {
   refine: 'Refine',
   working: 'Working...',
   reviewPlan: 'Review plan',
+  engineLabel: 'Engine',
+  engineLocked: 'The engine is locked while a request is running',
   promptLabel: 'Describe your tool',
   newPlaceholder: 'Describe your tool, e.g. a loan EMI calculator with amount, rate and tenure...',
   refinePlaceholder: 'Ask for a change, e.g. add a down payment field...',

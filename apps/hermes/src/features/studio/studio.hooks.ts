@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useEffect, useReducer } from 'react';
 
@@ -13,7 +13,7 @@ export const useStudioFlow = () => {
   const stage = state.flow?.stage;
   const prompt = state.flow?.prompt;
   const answers = state.flow?.answers;
-  const { reviewPlan } = state;
+  const { reviewPlan, engine } = state;
   const flowTier = state.flow?.tier;
 
   useEffect(() => {
@@ -26,13 +26,18 @@ export const useStudioFlow = () => {
   useEffect(() => {
     if (stage !== 'planning' || !prompt) return;
     let cancelled = false;
-    planTool(prompt, answers ?? [], toolId)
+    planTool(prompt, answers ?? [], toolId, engine)
       .then((outcome) => {
         if (cancelled) return;
         if (outcome.status === 'questions')
           return dispatch({ type: 'asked', questions: outcome.questions });
         if (outcome.status === 'plan')
-          return dispatch({ type: 'planned', plan: outcome.plan, tier: outcome.tier });
+          return dispatch({
+            type: 'planned',
+            plan: outcome.plan,
+            tier: outcome.tier,
+            metrics: outcome.metrics,
+          });
         if (outcome.status === 'reply')
           return dispatch({ type: 'replied', message: outcome.message });
         return dispatch({ type: 'failed', message: outcome.message });
@@ -43,7 +48,7 @@ export const useStudioFlow = () => {
     return () => {
       cancelled = true;
     };
-  }, [stage, prompt, answers, toolId]);
+  }, [stage, prompt, answers, toolId, engine]);
   useEffect(() => {
     // Custom code always needs an explicit yes, even when plan review is switched off.
     if (stage !== 'review' || reviewPlan || flowTier === 'CODE') return;
@@ -57,8 +62,8 @@ export const useStudioFlow = () => {
     let cancelled = false;
     const given = answers ?? [];
     const run = toolId
-      ? refineTool(toolId, prompt, given, plan, tier)
-      : createTool(prompt, given, plan, tier);
+      ? refineTool(toolId, prompt, given, plan, tier, engine)
+      : createTool(prompt, given, plan, tier, engine);
     run
       .then((result) => {
         if (cancelled) return;
@@ -71,7 +76,7 @@ export const useStudioFlow = () => {
     return () => {
       cancelled = true;
     };
-  }, [stage, prompt, answers, plan, tier, toolId]);
+  }, [stage, prompt, answers, plan, tier, toolId, engine]);
 
   const answer = (entries: Answer[]) => dispatch({ type: 'answered', answers: entries });
 
