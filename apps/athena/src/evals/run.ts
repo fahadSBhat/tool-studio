@@ -110,6 +110,9 @@ async function runCase(
     if (outcome.status === 'unsupported') {
       result.decided = 'unsupported';
       artifact = { kind: 'refusal', message: outcome.message };
+    } else if (outcome.status === 'reply') {
+      result.decided = 'error';
+      result.error = 'The planner replied in chat instead of planning a tool';
     } else if (outcome.status === 'questions') {
       result.decided = 'error';
       result.error = 'The planner asked questions twice';

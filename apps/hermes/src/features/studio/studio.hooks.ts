@@ -33,6 +33,8 @@ export const useStudioFlow = () => {
           return dispatch({ type: 'asked', questions: outcome.questions });
         if (outcome.status === 'plan')
           return dispatch({ type: 'planned', plan: outcome.plan, tier: outcome.tier });
+        if (outcome.status === 'reply')
+          return dispatch({ type: 'replied', message: outcome.message });
         return dispatch({ type: 'failed', message: outcome.message });
       })
       .catch((error: unknown) => {

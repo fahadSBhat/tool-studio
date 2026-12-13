@@ -1,6 +1,7 @@
 import { EXAMPLE_SPECS, capabilityManifest } from '@studio/daedalus';
 import type { CodeManifest, Issue, ToolSpec } from '@studio/daedalus';
 import type { Answer, Base, Intake, Plan, Tier } from './agent.schemas';
+import { STYLE_PRESETS, pickedStyle } from './agent.styles';
 
 const example = EXAMPLE_SPECS.find((entry) => entry.id === 'loan-emi')?.spec;
 
@@ -69,11 +70,14 @@ Decide "fit":
 ${codeEnabled ? '- "code" if the request needs an interface or behaviour a form cannot give (a to-do list with many items, a kanban board, a timer, a game, a quiz, a landing page or content page, anything interactive beyond inputs and results). Custom code gets no automatic fixes, so do not choose it when a spec will do. A request for "a page", "a landing page", "a widget" or "a section" for someone\'s website means: build that page here as a code tool they can look at and copy from. Never refuse it because you cannot publish or host it.' : ''}
 - "unsupported" only when nothing useful can be built: it needs the network, a server, accounts, payments, files or PDFs, a camera or microphone, sharing between people, or real websites with a backend. If a simpler version fits, choose it and let the plan list what was left out. When unsupported, "reason" is one short sentence for the user saying what cannot be built and what they could ask for instead.
 
+- "chat" when the message is NOT a request to build or change a tool: a greeting ("hi"), thanks, a general question, or too vague to be a tool (a single word with no purpose). Put the complete, friendly answer in "reason" (one to three short sentences) and, when it fits, invite them to describe a tool to build with one example. Ask no questions and do not plan anything. Never use "chat" when the user is changing an existing tool.
+
 Other fields:
-- "questions": ask 0 to 3 short questions ONLY about things that change what is built and that you cannot reasonably assume (for example the currency, a unit, or the purpose of a page). Each has 2 to 4 short "options". Ask nothing if the request is clear. If the user already answered, ask nothing.
+- "questions": ask 0 to 3 short questions ONLY about things that change what is built and that you cannot reasonably assume (for example the currency, a unit, or the purpose of a page). Each has 2 to 4 short "options". Ask nothing if the request is clear. The user may already have answered some questions: read their answers, never repeat a question, and ask a new round only if something that changes what is built is still unclear or the answers opened a new question. Keep asking round by round until it is clear; stop asking once it is.
+${codeEnabled ? '- When "fit" is "code" and the tool has its own interface or is a page, ALWAYS ask what kind it is when that is not obvious (for example for "a page": a landing page, a portfolio, a menu, a pricing page, an event page) and who or what it is for. The visual style question is added for you, so do not ask about style yourself.' : ''}
 - "understood": one sentence restating what they want.
 
-Respond with ONLY JSON: {"understood": string, "fit": "spec"|"code"|"unsupported", "reason": string, "questions": [{"id": string, "question": string, "options": string[]}]}`;
+Respond with ONLY JSON: {"understood": string, "fit": "spec"|"code"|"unsupported"|"chat", "reason": string, "questions": [{"id": string, "question": string, "options": string[]}]}`;
 export const intakeUser = (prompt: string, answers: Answer[], base: Base | null) =>
   [
     base ? 'The user wants to CHANGE the existing tool below.' : 'The user wants a NEW tool.',
@@ -174,10 +178,34 @@ The manifest:
 - Set "storage" to null if the tool saves nothing. If it saves anything, list EVERY key you pass to toolStore.save in "fields", with the right types. Only flat string, number and boolean values can be saved: a list of items inside one record is not possible, so save one record per item (a to-do app saves one record per task).
 - Completed state that changes later cannot be saved by editing an old record (there is no update): model it as saving a new record or removing and saving again.`;
 
+/**
+ * Design rules adapted from the UI Skills registry (ibelick/skills, MIT): baseline-ui,
+ * fixing-accessibility and fixing-motion-performance. Reviewed and trimmed to what applies to a
+ * single sandboxed React file with plain CSS (no Tailwind, no extra libraries).
+ */
+export const DESIGN_RULES = `Design rules (follow them; they matter more than decoration):
+Layout and type
+- Use a clear hierarchy: one main heading, short supporting text, one primary action per view. Use \`min-height: 100dvh\`, never \`100vh\`. Respect \`env(safe-area-inset-*)\` for anything fixed to an edge.
+- Use \`text-wrap: balance\` on headings and \`text-wrap: pretty\` on paragraphs. Use \`font-variant-numeric: tabular-nums\` for numbers and data. Truncate or clamp long text in dense places. Do not change letter-spacing.
+- Use a small fixed spacing scale and a fixed z-index scale; no arbitrary z-index values.
+Colour and decoration
+- Use only the theme variables for colour. No gradients, no purple or multicolour gradients, no glow effects. One accent per view. Use ordinary soft shadows only.
+- Every empty state says what it is and gives one clear next action.
+Interaction
+- Real \`<button>\`, \`<a>\`, \`<input>\`, \`<select>\` elements, never clickable divs. Every icon-only button has an \`aria-label\`; decorative icons are \`aria-hidden\`. Every input has a visible label or \`aria-label\`.
+- Keyboard: everything reachable with Tab, visible focus rings (never remove outlines without a visible replacement), Escape closes anything that opens. Do not use tabindex above 0. Never block paste.
+- Errors appear next to where the action happened, linked with \`aria-describedby\`, with \`aria-invalid\` on the field and \`aria-live="polite"\` for status. Destructive actions ask for confirmation inside the page (the sandbox has no alert or confirm).
+- Loading uses a skeleton or status text with \`aria-busy\`. Never convey something by colour alone.
+Motion
+- Add motion only when it helps (state feedback, one short entrance). Animate only \`transform\` and \`opacity\`, never width, height, top, left, margin or padding. Interaction feedback at most 200ms, entrances use ease-out. No looping animation unless it pauses off-screen. Always honour \`@media (prefers-reduced-motion: reduce)\` by turning motion off. Never animate blur or backdrop-filter on large surfaces; do not use will-change except during an animation.
+- Do not use useEffect for something that can be computed while rendering.`;
+
 export const CODE_BUILD_SYSTEM = `You are the builder of Tool Studio. You write ONE React component and its manifest.
 ${dataNote}
 
 ${CODE_GUIDE}
+
+${DESIGN_RULES}
 
 Respond with ONLY JSON: {"manifest": { ... }, "source": "<the complete TSX file as a string>"}`;
 
@@ -193,6 +221,9 @@ export const codeBuildUser = (
       : 'Build a new tool.',
     `<request>\n${prompt}\n</request>`,
     answersToText(answers),
+    base?.tier === 'CODE'
+      ? ''
+      : `Visual style to follow: ${(pickedStyle(answers) ?? STYLE_PRESETS[0]!).guidance}`,
     plan ? `Approved plan: ${JSON.stringify(plan)}` : '',
     base?.tier === 'CODE' ? baseToText(base) : '',
   ]

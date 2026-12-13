@@ -1,6 +1,13 @@
 import { EXAMPLE_SPECS, codeManifestSchema } from '@studio/daedalus';
 import { describe, expect, it } from 'vitest';
-import { AgentJsonError, runBuildGraph, runCodeBuildGraph, runPlanGraph } from '../agent.graph';
+import {
+  AgentJsonError,
+  MAX_ANSWERS,
+  runBuildGraph,
+  runCodeBuildGraph,
+  runPlanGraph,
+} from '../agent.graph';
+import { styleOptions } from '../agent.styles';
 import type { PlanRun } from '../agent.graph';
 import type { JsonCaller } from '../agent.graph';
 
@@ -64,7 +71,27 @@ describe('plan graph', () => {
     expect(calls).toHaveLength(1);
   });
 
-  it('never asks a second round: once answered, it plans', async () => {
+  it('asks another round when something is still unclear after the answers', async () => {
+    const { call } = fakeModel([
+      {
+        understood: 'x',
+        fit: 'spec',
+        questions: [
+          { id: 'term', question: 'Which loan term?', options: ['15 years', '30 years'] },
+        ],
+      },
+    ]);
+
+    const { outcome } = await planRun(call, {
+      prompt: 'loan',
+      answers: [{ question: 'Which currency?', answer: 'EUR' }],
+      base: null,
+    });
+
+    expect(outcome).toMatchObject({ status: 'questions', questions: [{ id: 'term' }] });
+  });
+
+  it('never repeats a question the user already answered', async () => {
     const { call } = fakeModel([
       {
         understood: 'x',
@@ -81,6 +108,75 @@ describe('plan graph', () => {
     });
 
     expect(outcome.status).toBe('plan');
+  });
+
+  it.each([
+    [
+      'the user hands the choice over',
+      [{ question: 'Which style?', answer: 'Your choice' }],
+      'a page',
+    ],
+    [
+      'the user says to build it as it is',
+      [{ question: 'Anything else?', answer: 'build it as is' }],
+      'a page',
+    ],
+    ['the request itself says so', [], 'a loan form, just build it'],
+  ])('stops asking when %s', async (_name, answers, prompt) => {
+    const { call } = fakeModel([
+      {
+        understood: 'x',
+        fit: 'spec',
+        questions: [{ id: 'q', question: 'Another thing?', options: [] }],
+      },
+      planReply,
+    ]);
+
+    const { outcome } = await planRun(call, { prompt, answers, base: null });
+
+    expect(outcome.status).toBe('plan');
+  });
+
+  it('stops asking after the cap on answers', async () => {
+    const { call } = fakeModel([
+      { understood: 'x', fit: 'spec', questions: [{ id: 'q', question: 'More?', options: [] }] },
+      planReply,
+    ]);
+    const answers = Array.from({ length: MAX_ANSWERS }, (_, i) => ({
+      question: `Question ${i}?`,
+      answer: 'something',
+    }));
+
+    const { outcome } = await planRun(call, { prompt: 'loan', answers, base: null });
+
+    expect(outcome.status).toBe('plan');
+  });
+
+  it('always asks for a visual style when the tool has its own interface', async () => {
+    const { call } = fakeModel([{ understood: 'A page', fit: 'code', questions: [] }]);
+
+    const { outcome } = await planRun(call, { prompt: 'build me a page', answers: [], base: null });
+
+    expect(outcome.status).toBe('questions');
+    if (outcome.status !== 'questions') return;
+    const style = outcome.questions.find((entry) => entry.id === 'style');
+    expect(style?.options).toEqual(styleOptions());
+    expect(style?.options[0]).toMatch(/^Modern — /);
+  });
+
+  it('does not ask for a style the user already named, or for a form tool', async () => {
+    const named = fakeModel([{ understood: 'x', fit: 'code', questions: [] }, planReply]);
+    const form = fakeModel([{ understood: 'x', fit: 'spec', questions: [] }, planReply]);
+
+    const a = await planRun(named.call, {
+      prompt: 'a modern landing page',
+      answers: [],
+      base: null,
+    });
+    const b = await planRun(form.call, { prompt: 'loan calculator', answers: [], base: null });
+
+    expect(a.outcome.status).toBe('plan');
+    expect(b.outcome.status).toBe('plan');
   });
 
   it('reports a request the engine cannot build', async () => {
@@ -104,6 +200,37 @@ describe('plan graph', () => {
       message: 'A web page is not a form-and-result tool.',
     });
     expect(calls).toHaveLength(1);
+  });
+
+  it('answers a greeting with the one intake call and plans nothing', async () => {
+    const { call, calls } = fakeModel([
+      {
+        understood: 'A greeting',
+        fit: 'chat',
+        reason: 'Hi! Tell me a tool to build.',
+        questions: [],
+      },
+    ]);
+
+    const { outcome } = await planRun(call, { prompt: 'hi', answers: [], base: null });
+
+    expect(outcome).toEqual({ status: 'reply', message: 'Hi! Tell me a tool to build.' });
+    expect(calls).toHaveLength(1);
+  });
+
+  it('never chats when the user is changing an existing tool', async () => {
+    const { call } = fakeModel([
+      { understood: 'x', fit: 'chat', reason: 'Hello', questions: [] },
+      { title: 'T', summary: 'S' },
+    ]);
+
+    const { outcome } = await planRun(call, {
+      prompt: 'hi',
+      answers: [],
+      base: { title: 'Loan', summary: 's', source: null, spec: null, tier: 'SPEC' } as never,
+    });
+
+    expect(outcome.status).not.toBe('reply');
   });
 
   it('puts the user text in a data tag and tells the model it is data', async () => {
@@ -212,7 +339,11 @@ describe('plan graph: code tier', () => {
   it('chooses the code tier for a request a form cannot serve', async () => {
     const { call } = fakeModel([codeIntake, planReply]);
 
-    const { outcome } = await planRun(call, { prompt: 'a todo list', answers: [], base: null });
+    const { outcome } = await planRun(call, {
+      prompt: 'a modern todo list',
+      answers: [],
+      base: null,
+    });
 
     expect(outcome).toMatchObject({ status: 'plan', tier: 'CODE' });
   });
@@ -221,7 +352,7 @@ describe('plan graph: code tier', () => {
     const code = fakeModel([codeIntake, planReply]);
     const spec = fakeModel([{ understood: 'x', fit: 'spec', questions: [] }, planReply]);
 
-    await planRun(code.call, { prompt: 'a todo list', answers: [], base: null });
+    await planRun(code.call, { prompt: 'a modern todo list', answers: [], base: null });
     await planRun(spec.call, { prompt: 'loan', answers: [], base: null });
 
     expect(code.calls[1]?.system).toContain('ONE React component');

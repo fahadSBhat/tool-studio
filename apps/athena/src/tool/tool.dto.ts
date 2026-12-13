@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { answersSchema, planSchema, tierSchema } from '../agent/agent.schemas';
 import { MAX_PROMPT_LENGTH } from './tool.constants';
 
-const prompt = z.string().trim().min(3).max(MAX_PROMPT_LENGTH);
+const prompt = z.string().trim().min(1).max(MAX_PROMPT_LENGTH);
 
 /** Asks the planner for questions or a plan. 	oolId makes it a change to an existing tool. */
 export const planToolSchema = z.strictObject({

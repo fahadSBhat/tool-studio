@@ -24,3 +24,6 @@ Append-only. Entries live in `docs/decisions/<module>.md`, numbered globally and
 | 018 | tools   | Saved records private per user and tool, with write guardrails         | 2026-12-13 |
 | 019 | tools   | Code builds use the fast model                                         | 2026-12-13 |
 | 020 | tools   | Agent evals use an LLM as judge with a fixed pass rule                 | 2026-12-13 |
+| 021 | tools   | Planner asks until clear; always asks a style for UI tools             | 2026-12-13 |
+| 022 | tools   | Non-tool messages get a one-call reply                                 | 2026-12-13 |
+| 023 | tools   | UI design rules from UI Skills, trimmed to the sandbox                 | 2026-12-13 |

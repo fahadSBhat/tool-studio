@@ -69,6 +69,7 @@ export const planOutcomeSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('questions'), questions: z.array(questionSchema) }),
   z.object({ status: z.literal('plan'), tier: z.enum(['SPEC', 'CODE']), plan: planSchema }),
   z.object({ status: z.literal('unsupported'), message: z.string() }),
+  z.object({ status: z.literal('reply'), message: z.string() }),
 ]);
 
 export type PlanOutcome = z.output<typeof planOutcomeSchema>;

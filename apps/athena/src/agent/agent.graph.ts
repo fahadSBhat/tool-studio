@@ -20,6 +20,7 @@ import {
   planUser,
   repairUser,
 } from './agent.prompts';
+import { STYLE_PRESETS, styleOptions } from './agent.styles';
 import { intakeSchema, planSchema } from './agent.schemas';
 import type { Answer, Base, Intake, Plan, PlanOutcome, Tier } from './agent.schemas';
 
@@ -53,6 +54,19 @@ export const callParsed = async <S extends z.ZodType>(
   }
   throw last;
 };
+/** Most answers kept before the agent decides on its own: about four rounds of two or three questions. */
+export const MAX_ANSWERS = 10;
+
+const STOP_PHRASE =
+  /\b(build it as[ -]?is|as it is|just build( it)?|go ahead and build|your choice)\b/i;
+
+/** True when the user wants to stop being asked: they said so, handed the choice over, or answered enough. */
+export const wantsToStop = (prompt: string, answers: Answer[]): boolean => {
+  if (answers.length >= MAX_ANSWERS) return true;
+  const last = answers[answers.length - 1];
+  return STOP_PHRASE.test(prompt) || (last ? STOP_PHRASE.test(last.answer) : false);
+};
+
 const appendTrace = (current: string[], next: string[]) => current.concat(next);
 
 // ---------------------------------------------------------------------------
@@ -82,8 +96,33 @@ export const createPlanGraph = (call: JsonCaller) =>
         },
         intakeSchema,
       );
-      // One round of questions at most: once the user has answered, the agent decides.
-      const questions = state.answers.length > 0 ? [] : intake.questions;
+      // Keep asking round after round until the request is clear. It stops when the user says to build
+      // it as it is, hands the choice over, or after a generous cap so a chat can never loop forever.
+      const asked = new Set(state.answers.map((entry) => entry.question.trim().toLowerCase()));
+      let questions = wantsToStop(state.prompt, state.answers)
+        ? []
+        : intake.questions.filter((entry) => !asked.has(entry.question.trim().toLowerCase()));
+      // Anything with its own interface gets a visual style choice, unless the user already named one.
+      if (intake.fit === 'code' && !state.base && state.answers.length === 0) {
+        const named = STYLE_PRESETS.some((preset) =>
+          state.prompt.toLowerCase().includes(preset.name.toLowerCase()),
+        );
+        const styleAsked = questions.some((entry) => /style|look|feel/i.test(entry.question));
+        if (!named && !styleAsked && !wantsToStop(state.prompt, state.answers)) {
+          questions = [
+            ...questions.slice(0, 2),
+            { id: 'style', question: 'Which style should it have?', options: styleOptions() },
+          ];
+        }
+      }
+      // A greeting or plain question is answered by this one call; nothing is planned or built.
+      if (intake.fit === 'chat' && !state.base && intake.reason.trim()) {
+        return {
+          intake,
+          trace: ['understand: chat'],
+          outcome: { status: 'reply', message: intake.reason.trim() } satisfies PlanOutcome,
+        };
+      }
       const codeOff = intake.fit === 'code' && !state.codeEnabled;
       if (intake.fit === 'unsupported' || codeOff) {
         return {
