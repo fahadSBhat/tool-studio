@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Tool Studio API: NestJS on Fastify, with API, worker and cron entry points",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "MIT",
   "scripts": {
     "build": "nest build",
     "dev": "nest start --watch",

@@ -2,7 +2,7 @@
   "name": "@studio/iris",
   "version": "0.1.0",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "MIT",
   "type": "module",
   "exports": {
     "./components/*": "./src/components/*.tsx",

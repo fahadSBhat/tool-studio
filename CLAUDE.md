@@ -1,6 +1,6 @@
 # Tool Studio
 
-Monorepo for Tool Studio: describe a small tool in plain English and get a working, shareable one (spec-first, with a sandboxed code tier). Structure mirrors the Affiliate Hub monorepo (`C:\Users\ff300\Documents\new\affilathub`) with pnpm instead of Yarn.
+Monorepo for Tool Studio: describe a small tool in plain English and get a working, shareable one (spec-first, with a sandboxed code tier). Structure follows the Affiliate Hub monorepo layout, with pnpm instead of Yarn.
 
 ## Layout
 

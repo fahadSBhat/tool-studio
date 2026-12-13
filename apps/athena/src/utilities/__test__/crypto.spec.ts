@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { openPayload, sealPayload } from '../crypto';
 
 const SECRET = 'seal-secret-seal-secret-seal-secret-1';
-const payload = { email: 'a@example.com', role: 'AFFILIATE', expiresAt: 123 };
+const payload = { email: 'a@example.com', role: 'USER', expiresAt: 123 };
 
 describe('sealPayload and openPayload', () => {
   it('round trips a payload', () => {
