@@ -10,6 +10,7 @@ import { parseJsonReply } from '../agent.model';
 import { decideIntake } from '../agent.rules';
 import { intakeSchema, planSchema } from '../agent.schemas';
 import type { Answer, Base, Tier } from '../agent.schemas';
+import type { StyleName } from '../agent.styles';
 import { AGENT, STATE } from './adk.constants';
 
 type State = Readonly<Record<string, unknown>>;
@@ -94,6 +95,7 @@ export class PlanGate extends StepAgent {
       answers: (state[STATE.answers] as Answer[] | undefined) ?? [],
       base: (state[STATE.base] as Base | null | undefined) ?? null,
       codeEnabled: state[STATE.codeEnabled] === true,
+      style: (state[STATE.style] as StyleName | null | undefined) ?? null,
     });
     return {
       delta: {

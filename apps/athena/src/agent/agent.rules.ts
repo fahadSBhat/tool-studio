@@ -1,4 +1,5 @@
 import { STYLE_PRESETS, styleOptions } from './agent.styles';
+import type { StyleName } from './agent.styles';
 import type { Answer, Base, Intake, PlanOutcome, Tier } from './agent.schemas';
 
 /** Most answers kept before the agent decides on its own: about four rounds of two or three questions. */
@@ -26,6 +27,8 @@ export type IntakeInput = {
   answers: Answer[];
   base: Base | null;
   codeEnabled: boolean;
+  /** The style the user already chose and the studio remembered. With one, the style question is never asked. */
+  style?: StyleName | null;
 };
 
 /**
@@ -40,6 +43,7 @@ export const decideIntake = ({
   answers,
   base,
   codeEnabled,
+  style = null,
 }: IntakeInput): IntakeDecision => {
   // Keep asking round after round until the request is clear. It stops when the user says to build
   // it as it is, hands the choice over, or after a generous cap so a chat can never loop forever.
@@ -48,9 +52,10 @@ export const decideIntake = ({
     ? []
     : intake.questions.filter((entry) => !asked.has(entry.question.trim().toLowerCase()));
 
-  // Anything with its own interface gets a visual style choice, unless the user already named one.
+  // Anything with its own interface gets a visual style choice, unless the user already named one in this
+  // request or chose one earlier: a style is set once, then remembered.
   const fresh = !base || intake.scope === 'rewrite';
-  if (intake.fit === 'code' && fresh && answers.length === 0) {
+  if (intake.fit === 'code' && fresh && answers.length === 0 && !style) {
     const named = STYLE_PRESETS.some((preset) =>
       prompt.toLowerCase().includes(preset.name.toLowerCase()),
     );

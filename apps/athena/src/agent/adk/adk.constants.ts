@@ -16,6 +16,7 @@ export const STATE = {
   base: 'base',
   plan: 'plan',
   codeEnabled: 'codeEnabled',
+  style: 'style',
   /** Raw model text, written by the LLM agents through `outputKey`. */
   intakeRaw: 'intakeRaw',
   planRaw: 'planRaw',

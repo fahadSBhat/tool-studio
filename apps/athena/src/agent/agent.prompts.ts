@@ -1,7 +1,7 @@
 import { EXAMPLE_SPECS, capabilityManifest } from '@studio/daedalus';
 import type { CodeManifest, Issue, ToolSpec } from '@studio/daedalus';
 import type { Answer, Base, Intake, Plan, Tier } from './agent.schemas';
-import { STYLE_PRESETS, pickedStyle } from './agent.styles';
+import { STYLE_PRESETS, pickedStyle, styleNamed } from './agent.styles';
 
 const example = EXAMPLE_SPECS.find((entry) => entry.id === 'loan-emi')?.spec;
 
@@ -213,11 +213,24 @@ ${DESIGN_RULES}
 
 Respond with ONLY JSON: {"manifest": { ... }, "source": "<the complete TSX file as a string>"}`;
 
+/**
+ * The style to build in: one chosen in this request, else the one the studio remembered, else the first
+ * preset. Changing an existing tool keeps its design unless a style was chosen in this request.
+ */
+const styleLine = (answers: Answer[], base: Base | null, remembered: string | null | undefined) => {
+  const chosen = pickedStyle(answers);
+  if (base?.tier === 'CODE') return chosen ? `Visual style to follow: ${chosen.guidance}` : '';
+  const style = chosen ?? styleNamed(remembered) ?? STYLE_PRESETS[0]!;
+  return `Visual style to follow: ${style.guidance}`;
+};
+
 export const codeBuildUser = (
   prompt: string,
   answers: Answer[],
   plan: Plan | null,
   base: Base | null,
+  /** The style the user set once and the studio remembered. */
+  style?: string | null,
 ) =>
   [
     base?.tier === 'CODE'
@@ -225,9 +238,7 @@ export const codeBuildUser = (
       : 'Build a new tool.',
     `<request>\n${prompt}\n</request>`,
     answersToText(answers),
-    base?.tier === 'CODE' && !pickedStyle(answers)
-      ? ''
-      : `Visual style to follow: ${(pickedStyle(answers) ?? STYLE_PRESETS[0]!).guidance}`,
+    styleLine(answers, base, style),
     plan ? `Approved plan: ${JSON.stringify(plan)}` : '',
     base?.tier === 'CODE' ? baseToText(base) : '',
   ]

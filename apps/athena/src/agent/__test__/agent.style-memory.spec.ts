@@ -1,0 +1,167 @@
+import { describe, expect, it } from 'vitest';
+import { buildToolSchema, planToolSchema } from '../../tool/tool.dto';
+import { fakeModels } from '../adk/__test__/adk.fake';
+import { AdkEngine } from '../adk/adk.engine';
+import { runPlanGraph } from '../agent.graph';
+import type { JsonCaller } from '../agent.graph';
+import { codeBuildUser } from '../agent.prompts';
+import { decideIntake } from '../agent.rules';
+import { STYLE_NAMES, STYLE_PRESETS, styleNamed, styleOptions } from '../agent.styles';
+
+const codeIntake = { understood: 'a timer', fit: 'code', questions: [] };
+const planReply = {
+  title: 'Timer',
+  summary: 'A countdown timer.',
+  features: ['Countdown'],
+  fields: ['Minutes'],
+};
+
+const intakeOf = (value: unknown) => {
+  // Parsed the same way both engines do, through the planner's own schema.
+  return codeIntakeSchema.parse(value);
+};
+import { intakeSchema as codeIntakeSchema } from '../agent.schemas';
+
+const planRun = (style?: (typeof STYLE_NAMES)[number] | null) => ({
+  prompt: 'a timer',
+  answers: [],
+  base: null,
+  codeEnabled: true,
+  ...(style === undefined ? {} : { style }),
+});
+
+describe('a remembered style', () => {
+  it('names exactly the presets, so the API and the prompts agree', () => {
+    expect([...STYLE_NAMES]).toEqual(STYLE_PRESETS.map((preset) => preset.name));
+    expect(styleNamed('Minimal')?.name).toBe('Minimal');
+    expect(styleNamed('Nope')).toBeNull();
+    expect(styleNamed(null)).toBeNull();
+  });
+
+  describe('the shared planner rule', () => {
+    const decide = (style?: (typeof STYLE_NAMES)[number] | null) =>
+      decideIntake({
+        intake: intakeOf(codeIntake),
+        prompt: 'a timer',
+        answers: [],
+        base: null,
+        codeEnabled: true,
+        style,
+      });
+
+    it('asks for a style when none is remembered', () => {
+      expect(decide(null).outcome).toMatchObject({
+        status: 'questions',
+        questions: [{ id: 'style' }],
+      });
+    });
+
+    it('never asks once a style is remembered', () => {
+      const decision = decide('Modern');
+
+      expect(decision.outcome).toBeNull();
+      expect(decision.tier).toBe('CODE');
+    });
+  });
+
+  describe('LangGraph planner', () => {
+    const run = (style?: (typeof STYLE_NAMES)[number] | null) => {
+      const queue: unknown[] = [codeIntake, planReply];
+      const call: JsonCaller = () => Promise.resolve(queue.shift());
+      return runPlanGraph(call, planRun(style));
+    };
+
+    it('asks for a style the first time', async () => {
+      const { outcome } = await run(null);
+
+      expect(outcome).toMatchObject({ status: 'questions', questions: [{ id: 'style' }] });
+    });
+
+    it('goes straight to the plan when a style is remembered', async () => {
+      const { outcome } = await run('Creative');
+
+      expect(outcome).toMatchObject({ status: 'plan', tier: 'CODE' });
+    });
+  });
+
+  describe('ADK planner', () => {
+    const run = (style?: (typeof STYLE_NAMES)[number] | null) => {
+      const { models, seen } = fakeModels([codeIntake, planReply]);
+      return { result: new AdkEngine(models).plan(planRun(style)), seen };
+    };
+
+    it('asks for a style the first time', async () => {
+      const { result } = run(null);
+
+      expect((await result).outcome).toMatchObject({
+        status: 'questions',
+        questions: [{ id: 'style' }],
+      });
+    });
+
+    it('goes straight to the plan when a style is remembered', async () => {
+      const { result, seen } = run('Creative');
+
+      expect((await result).outcome).toMatchObject({ status: 'plan', tier: 'CODE' });
+      expect(seen).toHaveLength(2);
+    });
+  });
+
+  describe('the builder prompt', () => {
+    const guidance = (name: (typeof STYLE_NAMES)[number]) => styleNamed(name)!.guidance;
+
+    it('builds in the remembered style', () => {
+      expect(codeBuildUser('a timer', [], null, null, 'Friendly')).toContain(
+        `Visual style to follow: ${guidance('Friendly')}`,
+      );
+    });
+
+    it('lets a style chosen in this request win over the remembered one', () => {
+      const answers = [{ question: 'Which style should it have?', answer: styleOptions()[1]! }];
+
+      const text = codeBuildUser('a timer', answers, null, null, 'Friendly');
+
+      expect(text).toContain(guidance('Minimal'));
+      expect(text).not.toContain(guidance('Friendly'));
+    });
+
+    it('falls back to the first preset when nothing is remembered or chosen', () => {
+      expect(codeBuildUser('a timer', [], null, null, null)).toContain(STYLE_PRESETS[0]!.guidance);
+    });
+
+    it('keeps the design of an existing tool: a remembered style is not applied to a change', () => {
+      const text = codeBuildUser(
+        'make it bigger',
+        [],
+        null,
+        {
+          tier: 'CODE',
+          source: 'export default function App() { return null; }',
+          manifest: { title: 'T', category: 'other', tags: [], storage: null },
+        },
+        'Friendly',
+      );
+
+      expect(text).not.toContain('Visual style to follow');
+    });
+  });
+
+  describe('the tools API', () => {
+    const body = { prompt: 'a timer', answers: [] };
+
+    it('accepts a known style on plan and build requests', () => {
+      expect(planToolSchema.parse({ ...body, style: 'Modern' }).style).toBe('Modern');
+      expect(buildToolSchema.parse({ ...body, style: 'Friendly' }).style).toBe('Friendly');
+    });
+
+    it('treats the style as optional', () => {
+      expect(planToolSchema.parse(body).style).toBeUndefined();
+      expect(buildToolSchema.parse(body).style).toBeUndefined();
+    });
+
+    it('rejects an unknown style', () => {
+      expect(planToolSchema.safeParse({ ...body, style: 'Neon' }).success).toBe(false);
+      expect(buildToolSchema.safeParse({ ...body, style: '' }).success).toBe(false);
+    });
+  });
+});

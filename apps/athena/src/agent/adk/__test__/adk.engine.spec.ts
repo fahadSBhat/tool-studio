@@ -1,4 +1,4 @@
-﻿import { EXAMPLE_SPECS } from '@studio/daedalus';
+import { EXAMPLE_SPECS } from '@studio/daedalus';
 import { describe, expect, it } from 'vitest';
 import { AgentJsonError } from '../../agent.graph';
 import type { PlanRun } from '../../agent.graph';
