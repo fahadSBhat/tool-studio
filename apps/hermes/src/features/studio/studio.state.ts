@@ -1,6 +1,8 @@
 import type { StudioAction, StudioState } from '@/types/studio';
 
 export const initialStudioState: StudioState = {
+  toolId: null,
+  error: null,
   versions: [],
   current: null,
   flow: null,
@@ -9,14 +11,13 @@ export const initialStudioState: StudioState = {
   reviewPlan: true,
 };
 
-const latestNumber = (state: StudioState) => state.versions.at(-1)?.number ?? null;
-
 export const studioReducer = (state: StudioState, action: StudioAction): StudioState => {
   switch (action.type) {
     case 'submit':
       return {
         ...state,
         flow: { prompt: action.prompt, stage: 'planning', answers: [], questions: [], seconds: 0 },
+        error: null,
         view: 'chat',
       };
     case 'tick':
@@ -54,29 +55,21 @@ export const studioReducer = (state: StudioState, action: StudioAction): StudioS
     case 'built':
       return {
         ...state,
+        toolId: action.toolId,
+        error: null,
         versions: [...state.versions, action.version],
         current: action.version.number,
         flow: null,
         view: 'preview',
       };
+    case 'failed':
+      return { ...state, flow: null, error: action.message, view: 'chat' };
+    case 'dismissError':
+      return { ...state, error: null };
     case 'cancel':
       return { ...state, flow: null };
     case 'preview':
       return { ...state, current: action.number, view: 'preview' };
-    case 'restore': {
-      const source = state.versions.find((version) => version.number === action.number);
-      if (!source) return state;
-      const number = (latestNumber(state) ?? 0) + 1;
-      return {
-        ...state,
-        versions: [
-          ...state.versions,
-          { ...source, number, prompt: `Restored v${action.number}`, createdAt: action.at },
-        ],
-        current: number,
-        view: 'preview',
-      };
-    }
     case 'reset':
       return { ...initialStudioState, device: state.device, reviewPlan: state.reviewPlan };
     case 'device':

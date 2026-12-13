@@ -3,20 +3,23 @@
 import { cn } from '@studio/iris/lib/utils';
 import { useEffect, useState } from 'react';
 
+import { ToolRenderer } from '@/features/tool-renderer';
 import type { Device, FlowStage, Version } from '@/types/studio';
 
-import { BrowserChrome, DemoTool, PreviewEmpty, PreviewLoading } from './studio-preview.components';
+import { BrowserChrome, PreviewEmpty, PreviewLoading } from './studio-preview.components';
 import { DEVICE_WIDTH_CLASS, PREVIEW_TEXT, RELOAD_MS } from './studio-preview.constants';
 
 export const StudioPreview = ({
   device,
   active,
   version,
+  toolId,
   stage,
 }: {
   device: Device;
   active: boolean;
   version?: Version;
+  toolId: string | null;
   stage?: FlowStage;
 }) => {
   const [reloading, setReloading] = useState(false);
@@ -58,7 +61,11 @@ export const StudioPreview = ({
             onReload={() => setReloading(Boolean(version))}
           />
           <div className="relative min-h-0 flex-1">
-            {version ? <DemoTool key={version.number} plan={version.plan} /> : <PreviewEmpty />}
+            {version ? (
+              <ToolRenderer key={version.number} spec={version.spec} toolId={toolId} />
+            ) : (
+              <PreviewEmpty />
+            )}
             {loading ? (
               <PreviewLoading
                 label={`${building ? PREVIEW_TEXT.building : PREVIEW_TEXT.reloading}...`}

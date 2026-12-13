@@ -2,10 +2,12 @@
 
 Describe a small tool in plain English and get a working, shareable one: calculators, planners, checklists, trackers.
 
-> **Status: early.** The monorepo, the Docker dev stack and authentication are built and tested. The studio screen is a
-> **demo**: its planner, questions, build and preview are simulated. The real generator (a LangGraph agent on Gemini
-> that writes a declarative tool spec rendered by one shared renderer) is designed in [docs/architecture.md](docs/architecture.md)
-> and [docs/plan.md](docs/plan.md) but not built yet.
+> **Status: early.** The monorepo, the Docker dev stack, authentication and **tool creation from templates** are built
+> and tested: a prompt becomes a verified spec saved in Postgres, with immutable versions, restore, and saved results
+> that carry the author's name. In the studio, the planner and questions are still **simulated**, and the generator
+> matches six built-in templates (loan, investment, tip split, BMI, discount and tax, savings goal). The Gemini agent
+> (LangGraph) that builds custom tools, and the sandboxed code tier, are designed in
+> [docs/architecture.md](docs/architecture.md) and [docs/plan.md](docs/plan.md) but not built yet.
 
 ## What works today
 
@@ -14,7 +16,8 @@ Describe a small tool in plain English and get a working, shareable one: calcula
   A guest who signs up keeps their account: the guest row is upgraded in place, so anything they owned stays theirs.
 - **API** on NestJS and Fastify with Drizzle and PostgreSQL, Redis, and a BullMQ worker for email.
 - **Web app** on Next.js App Router with a themeable UI kit (light and dark, all values in one CSS file).
-- **Studio screen**: chat pane, framed live preview, versions with restore, share dialog (demo data only).
+- **Studio screen**: chat pane, framed live preview that renders the real saved spec, versions with refine and restore, and a saved-results list with author names. The planner questions and the share dialog are demo data.
+- **Spec engine** (`@studio/daedalus`): the tool format, a safe formula language, a verifier and six templates, shared by the API and the browser.
 
 ## Stack
 

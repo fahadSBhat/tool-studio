@@ -17,6 +17,7 @@ export {
   Smartphone as PhoneIcon,
   Sparkles as SparklesIcon,
   Tablet as TabletIcon,
+  Trash2 as TrashIcon,
   Undo2 as UndoIcon,
   User as UserIcon,
   X as CloseIcon,

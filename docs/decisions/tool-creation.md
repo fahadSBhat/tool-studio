@@ -5,7 +5,14 @@
 - **Date:** 2026-12-13
 - **Decision:** A simple tool is a JSON spec (fields, formulas, outputs, optional storage). The spec engine has no AI and no framework dependency: Zod schema, a whitelisted formula language, a verifier that stress-tests every formula at each field's bounds, and six templates. The server verifies a spec before saving it, and the browser uses the same package to render it.
 - **Why:** A spec cannot run arbitrary code, so it needs no sandbox, can be verified exhaustively, and can be shown with a diff. Code is the fallback for what a spec cannot express (later, in a sandboxed iframe).
-- **Spike S1 result (shipping as TypeScript source):** works for Nest. `daedalus` is loaded like `themis` (Node type stripping on a workspace-linked path, never under `node_modules`), erasable TypeScript only, `.ts` import extensions, and `allowImportingTsExtensions` in `apps/athena/tsconfig.json`. Built `dist/main` boots and serves it. Hermes is checked when the renderer is added.
+- **Spike S1 result (shipping as TypeScript source):** works for Nest. `daedalus` is loaded like `themis` (Node type stripping on a workspace-linked path, never under `node_modules`), erasable TypeScript only, `.ts` import extensions, and `allowImportingTsExtensions` in `apps/athena/tsconfig.json`. Built `dist/main` boots and serves it. Next.js works too: `@studio/daedalus` is in `transpilePackages`, `apps/hermes/tsconfig.json` allows `.ts` imports, `next build` passes, and the studio renders a spec in the browser. Docker: the dev image now copies `packages/daedalus` (rebuild it with `docker compose build`).
+
+## Known gaps in this change
+
+- The studio does not reload existing tools when the page is refreshed; the tool and its history are in Postgres but there is no tool picker yet (the "Your apps" menu shows only the current tool).
+- Planner questions and the plan card are still simulated; only the build, refine, restore and saving steps are real.
+- `store.mode = auto` is implemented in the renderer (saves 2 s after the last change, skipping unchanged values) but only unit-level reasoning covers it; the browser check exercised `manual`.
+- The Gemini agent, code tier, sandbox, sharing and shared-visibility records are not part of this change.
 
 ## 010. Versions are immutable, enforced in the database
 

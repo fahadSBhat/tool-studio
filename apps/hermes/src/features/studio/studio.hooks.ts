@@ -6,14 +6,15 @@ import type { Answer } from '@/types/studio';
 
 import { STAGE_DELAY_MS } from './studio.constants';
 import { buildDemoPlan, buildDemoQuestions } from './studio.demo';
+import { createTool, refineTool, restoreVersion } from './studio.services';
 import { initialStudioState, studioReducer } from './studio.state';
+import { errorText, versionFromApi } from './studio.utility';
 
 export const useStudioFlow = () => {
   const [state, dispatch] = useReducer(studioReducer, initialStudioState);
   const stage = state.flow?.stage;
   const prompt = state.flow?.prompt;
   const answers = state.flow?.answers;
-  const plan = state.flow?.plan;
   const asked = (answers?.length ?? 0) > 0;
   const { reviewPlan } = state;
 
@@ -38,25 +39,35 @@ export const useStudioFlow = () => {
     dispatch({ type: 'approved' });
   }, [stage, reviewPlan]);
 
+  const { toolId } = state;
   useEffect(() => {
-    if (stage !== 'building' || !prompt || !plan) return;
-    const timeout = setTimeout(
-      () =>
-        dispatch({
-          type: 'built',
-          version: {
-            number: state.versions.length + 1,
-            prompt,
-            plan,
-            createdAt: new Date().toISOString(),
-          },
-        }),
-      STAGE_DELAY_MS.building,
-    );
-    return () => clearTimeout(timeout);
-  }, [stage, prompt, plan, state.versions.length]);
+    if (stage !== 'building' || !prompt) return;
+    let cancelled = false;
+    const run = toolId ? refineTool(toolId, prompt) : createTool(prompt);
+    run
+      .then((result) => {
+        if (cancelled) return;
+        dispatch({ type: 'built', version: versionFromApi(result), toolId: result.tool.id });
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        dispatch({ type: 'failed', message: errorText(error) });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [stage, prompt, toolId]);
 
   const answer = (entries: Answer[]) => dispatch({ type: 'answered', answers: entries });
 
-  return { state, dispatch, answer };
+  const restore = (number: number) => {
+    if (!toolId) return;
+    restoreVersion(toolId, number)
+      .then((result) =>
+        dispatch({ type: 'built', version: versionFromApi(result), toolId: result.tool.id }),
+      )
+      .catch((error: unknown) => dispatch({ type: 'failed', message: errorText(error) }));
+  };
+
+  return { state, dispatch, answer, restore };
 };
