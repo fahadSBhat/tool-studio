@@ -53,6 +53,8 @@ export type Flow = {
 export type StudioState = {
   toolId: string | null;
   error: string | null;
+  /** A plain answer to a message that was not a tool request (a greeting or a question). */
+  reply: string | null;
   versions: Version[];
   current: number | null;
   flow: Flow | null;
@@ -71,6 +73,7 @@ export type StudioAction =
   | { type: 'built'; version: Version; toolId: string }
   | { type: 'failed'; message: string }
   | { type: 'dismissError' }
+  | { type: 'replied'; message: string }
   | { type: 'cancel' }
   | { type: 'preview'; number: number }
   | { type: 'reset' }

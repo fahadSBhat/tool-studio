@@ -21,6 +21,7 @@ import { SUGGESTIONS } from '@/features/studio/studio.suggestions';
 import type { Answer, Plan, Question, Tier, Version } from '@/types/studio';
 
 import { CHAT_TEXT, COMPOSER_MAX_LENGTH } from './studio-chat.constants';
+import { splitOption } from './studio-chat.utility';
 
 type AgentKind = 'planner' | 'executor';
 
@@ -242,19 +243,29 @@ export const QuestionsCard = ({
         <div key={entry.id} className="mt-3">
           <div className="text-sm font-medium">{entry.question}</div>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            {entry.options.map((option) => (
-              <Button
-                key={option}
-                type="button"
-                size="sm"
-                variant={draft[entry.id] === option ? 'secondary' : 'outline'}
-                aria-pressed={draft[entry.id] === option}
-                onClick={() => setDraft((current) => ({ ...current, [entry.id]: option }))}
-                className="rounded-full"
-              >
-                {option}
-              </Button>
-            ))}
+            {entry.options.map((option) => {
+              const [name, description] = splitOption(option);
+              return (
+                <Button
+                  key={option}
+                  type="button"
+                  size="sm"
+                  variant={draft[entry.id] === option ? 'secondary' : 'outline'}
+                  aria-pressed={draft[entry.id] === option}
+                  onClick={() => setDraft((current) => ({ ...current, [entry.id]: option }))}
+                  className={
+                    description
+                      ? 'h-auto flex-col items-start gap-0.5 rounded-lg px-3 py-2 text-left whitespace-normal'
+                      : 'rounded-full'
+                  }
+                >
+                  <span>{name}</span>
+                  {description ? (
+                    <span className="text-muted-foreground text-xs font-normal">{description}</span>
+                  ) : null}
+                </Button>
+              );
+            })}
           </div>
           <Input
             aria-label={entry.question}

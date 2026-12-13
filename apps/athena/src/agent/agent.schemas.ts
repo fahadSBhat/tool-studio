@@ -12,15 +12,16 @@ export const answersSchema = z.array(answerSchema).max(MAX_ANSWERS).default([]);
 export const questionSchema = z.object({
   id: z.string().min(1).max(40),
   question: z.string().min(1).max(200),
-  options: z.array(z.string().min(1).max(60)).max(5).default([]),
+  options: z.array(z.string().min(1).max(120)).max(6).default([]),
 });
 export type Question = z.output<typeof questionSchema>;
 
 /** What the intake step returns. `fit` is decided by the model but checked against the capability list. */
 export const intakeSchema = z.object({
   understood: z.string().max(400),
-  fit: z.enum(['spec', 'code', 'unsupported']),
-  reason: z.string().max(300).default(''),
+  fit: z.enum(['spec', 'code', 'unsupported', 'chat']),
+  // For "unsupported" a short explanation; for "chat" the whole answer to the user.
+  reason: z.string().max(1200).default(''),
   questions: z.array(questionSchema).max(MAX_QUESTIONS).default([]),
 });
 export type Intake = z.output<typeof intakeSchema>;
@@ -31,7 +32,7 @@ export const planSchema = z.object({
   summary: z.string().min(1).max(400),
   features: z.array(z.string().max(120)).max(8).default([]),
   fields: z.array(z.string().max(80)).max(20).default([]),
-  layout: z.string().max(80).default('Form with a result panel'),
+  layout: z.string().max(240).default('Form with a result panel'),
   assumptions: z.array(z.string().max(200)).max(6).default([]),
   outOfScope: z.array(z.string().max(200)).max(6).default([]),
 });
@@ -44,7 +45,8 @@ export type Tier = z.output<typeof tierSchema>;
 export type PlanOutcome =
   | { status: 'questions'; questions: Question[] }
   | { status: 'plan'; tier: Tier; plan: Plan }
-  | { status: 'unsupported'; message: string };
+  | { status: 'unsupported'; message: string }
+  | { status: 'reply'; message: string };
 
 /** The tool being changed, when the user is refining rather than creating. */
 export type Base =

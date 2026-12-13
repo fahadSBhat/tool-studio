@@ -87,3 +87,21 @@
 - **Date:** 2026-12-13
 - **Decision:** `pnpm --filter @studio/athena eval` runs 23 cases through the real agent and scores tier choice, repairs, render smoke and a judge on relevance, completeness, correctness, usability and safety. The pass rule is fixed in code, not left to the judge. Reports go to `apps/athena/evals/reports/` (gitignored).
 - **Why:** prompt and model changes need a number, not an impression. The free Gemini tier rate-limits, so the runner retries with backoff and reports errors separately from failures.
+
+## 021. The planner keeps asking until the request is clear, and always asks for a style for UI tools
+
+- **Date:** 2026-12-13
+- **Decision:** the one-round limit is gone. The planner asks round after round (never repeating a question) until it is clear, and stops when the user says "build it as is", picks "You choose for me", or after 10 answers. Any code tool gets a "Which style should it have?" question added by the graph (not left to the model) with five presets (Modern, Minimal, Creative, Professional, Friendly), each with a one-line description, unless the user already named a style. The chosen style's guidance goes to the builder; Modern is the default.
+- **Why:** a "build me a page" request was built without asking what kind of page or what it should look like.
+
+## 022. A message that is not a tool request is answered in the same single call
+
+- **Date:** 2026-12-13
+- **Decision:** the intake step can return `fit: "chat"` with the answer in `reason`. The API returns `status: "reply"` and nothing is planned or built. Never used when the user is changing an existing tool. Prompts as short as one character are accepted.
+- **Why:** "hi" should get a greeting, not a failed build. It costs one model call.
+
+## 023. UI design rules come from UI Skills, trimmed to the sandbox
+
+- **Date:** 2026-12-13
+- **Decision:** `npx ui-skills get` for `baseline-ui`, `fixing-accessibility` and `fixing-motion-performance` (MIT, ibelick/skills) was read and condensed into `DESIGN_RULES` in `agent.prompts.ts`, added to every code build prompt. Tailwind and `motion/react` advice was dropped because the sandbox has neither. Fetched skill text is reviewed before use, never passed through as instructions.
+- **Why:** gives the builder concrete rules (accessible names, keyboard, reduced motion, compositor-only animation, no gradients) instead of "make it nice".

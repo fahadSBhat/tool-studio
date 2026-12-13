@@ -146,6 +146,11 @@ export const StudioChat = ({
             ) : null}
           </>
         )}
+        {state.reply ? (
+          <Alert role="status">
+            <AlertDescription>{state.reply}</AlertDescription>
+          </Alert>
+        ) : null}
         {state.error ? (
           <Alert variant="destructive" role="alert">
             <AlertDescription className="flex items-start justify-between gap-3">
