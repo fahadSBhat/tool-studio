@@ -1,18 +1,9 @@
 'use client';
 
 import { Button } from '@studio/iris/components/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@studio/iris/components/card';
-import { Input } from '@studio/iris/components/input';
-import { Label } from '@studio/iris/components/label';
 import { LockIcon, RefreshIcon, SparklesIcon } from '@studio/nike';
-import { useState } from 'react';
-
-import type { Plan } from '@/types/studio';
 
 import { PREVIEW_TEXT } from './studio-preview.constants';
-
-const MONTHS_PER_YEAR = 12;
-const PERCENT = 100;
 
 export const BrowserChrome = ({
   address,
@@ -84,71 +75,3 @@ export const PreviewLoading = ({ label }: { label: string }) => (
     </div>
   </div>
 );
-
-export const DemoTool = ({ plan }: { plan: Plan }) => {
-  const [amount, setAmount] = useState(250000);
-  const [rate, setRate] = useState(8.5);
-  const [months, setMonths] = useState(36);
-  const monthlyRate = rate / PERCENT / MONTHS_PER_YEAR;
-  const payment =
-    monthlyRate === 0
-      ? amount / months
-      : (amount * monthlyRate) / (1 - Math.pow(1 + monthlyRate, -months));
-
-  return (
-    <div className="bg-card absolute inset-0 overflow-y-auto p-6">
-      <div className="mx-auto max-w-xl space-y-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{plan.title}</h1>
-          <p className="text-muted-foreground text-sm">{PREVIEW_TEXT.demoNote}</p>
-        </div>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{PREVIEW_TEXT.demoInputs}</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="demo-amount">{PREVIEW_TEXT.amount}</Label>
-              <Input
-                id="demo-amount"
-                type="number"
-                min={0}
-                value={amount}
-                onChange={(event) => setAmount(Math.max(0, Number(event.target.value)))}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="demo-rate">{PREVIEW_TEXT.rate}</Label>
-              <Input
-                id="demo-rate"
-                type="number"
-                min={0}
-                step={0.1}
-                value={rate}
-                onChange={(event) => setRate(Math.max(0, Number(event.target.value)))}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="demo-months">{PREVIEW_TEXT.months}</Label>
-              <Input
-                id="demo-months"
-                type="number"
-                min={1}
-                value={months}
-                onChange={(event) => setMonths(Math.max(1, Number(event.target.value)))}
-              />
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="border-primary/30 bg-primary/5">
-          <CardContent className="flex items-baseline justify-between">
-            <span className="text-muted-foreground text-sm">{PREVIEW_TEXT.payment}</span>
-            <span className="text-3xl font-semibold tabular-nums" data-testid="demo-payment">
-              {payment.toLocaleString(undefined, { maximumFractionDigits: 0 })}
-            </span>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
-  );
-};

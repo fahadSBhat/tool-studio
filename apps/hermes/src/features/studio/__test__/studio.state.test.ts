@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { TEMPLATES } from '@studio/daedalus';
+
 import type { Plan, StudioState, Version } from '@/types/studio';
 
 import { buildDemoPlan } from '../studio.demo';
@@ -11,6 +13,7 @@ const version = (number: number, prompt = 'prompt'): Version => ({
   number,
   prompt,
   plan,
+  spec: TEMPLATES[0]!.spec,
   createdAt: '2026-12-13T10:00:00.000Z',
 });
 
@@ -62,9 +65,10 @@ describe('studio flow', () => {
       studioReducer(initialStudioState, { type: 'submit', prompt: 'x' }),
       { type: 'approved' },
     );
-    const built = studioReducer(building, { type: 'built', version: version(1) });
+    const built = studioReducer(building, { type: 'built', version: version(1), toolId: 'tool-1' });
 
     expect(built.flow).toBeNull();
+    expect(built.toolId).toBe('tool-1');
     expect(built.current).toBe(1);
     expect(built.view).toBe('preview');
     expect(built.versions).toHaveLength(1);
@@ -85,25 +89,29 @@ describe('studio flow', () => {
 });
 
 describe('versions', () => {
-  it('restore copies an old version forward and never rewrites history', () => {
-    const state = studioReducer(withVersions(2), {
-      type: 'restore',
-      number: 1,
-      at: '2026-12-13T11:00:00.000Z',
-    });
+  it('a failed build keeps the versions, drops the flow and shows the message', () => {
+    const state = studioReducer(
+      {
+        ...withVersions(1),
+        flow: { prompt: 'x', stage: 'building', answers: [], questions: [], seconds: 2 },
+      },
+      { type: 'failed', message: 'No template matches that request yet.' },
+    );
 
-    expect(state.versions).toHaveLength(3);
-    expect(state.versions[0]?.number).toBe(1);
-    expect(state.versions[2]).toMatchObject({ number: 3, prompt: 'Restored v1' });
-    expect(state.current).toBe(3);
+    expect(state.flow).toBeNull();
+    expect(state.error).toBe('No template matches that request yet.');
+    expect(state.versions).toHaveLength(1);
+    expect(studioReducer(state, { type: 'dismissError' }).error).toBeNull();
   });
 
-  it('restore of a missing version changes nothing', () => {
-    const before = withVersions(1);
+  it('a new prompt clears the previous error', () => {
+    const state = studioReducer(
+      { ...initialStudioState, error: 'old' },
+      { type: 'submit', prompt: 'y' },
+    );
 
-    expect(studioReducer(before, { type: 'restore', number: 9, at: 'x' })).toBe(before);
+    expect(state.error).toBeNull();
   });
-
   it('preview switches the viewed version and the view', () => {
     const state = studioReducer(withVersions(3), { type: 'preview', number: 1 });
 

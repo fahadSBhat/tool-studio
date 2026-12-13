@@ -1,6 +1,9 @@
 'use client';
 
+import { Alert, AlertDescription } from '@studio/iris/components/alert';
+import { Button } from '@studio/iris/components/button';
 import { cn } from '@studio/iris/lib/utils';
+import { CloseIcon } from '@studio/nike';
 import { useEffect, useRef, useState } from 'react';
 
 import { BUILD_STEPS, PLAN_STEPS, STEP_SECONDS } from '@/features/studio/studio.constants';
@@ -25,11 +28,13 @@ export const StudioChat = ({
   state,
   dispatch,
   onAnswer,
+  onRestore,
   active,
 }: {
   state: StudioState;
   dispatch: (action: StudioAction) => void;
   onAnswer: (answers: Answer[]) => void;
+  onRestore: (number: number) => void;
   active: boolean;
 }) => {
   const [text, setText] = useState('');
@@ -95,13 +100,7 @@ export const StudioChat = ({
                   latest={version.number === latest}
                   viewing={version.number === current}
                   onPreview={() => dispatch({ type: 'preview', number: version.number })}
-                  onRestore={() =>
-                    dispatch({
-                      type: 'restore',
-                      number: version.number,
-                      at: new Date().toISOString(),
-                    })
-                  }
+                  onRestore={() => onRestore(version.number)}
                 />
               </div>
             ))}
@@ -146,6 +145,21 @@ export const StudioChat = ({
             ) : null}
           </>
         )}
+        {state.error ? (
+          <Alert variant="destructive" role="alert">
+            <AlertDescription className="flex items-start justify-between gap-3">
+              <span>{state.error}</span>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label={CHAT_TEXT.dismissError}
+                onClick={() => dispatch({ type: 'dismissError' })}
+              >
+                <CloseIcon />
+              </Button>
+            </AlertDescription>
+          </Alert>
+        ) : null}
         <div ref={endRef} />
       </div>
       <Composer
