@@ -33,24 +33,48 @@ export type Plan = {
 
 export type Tier = 'SPEC' | 'CODE';
 
+export type Engine = 'langgraph' | 'adk';
+
+export type StyleName = 'Modern' | 'Minimal' | 'Creative' | 'Professional' | 'Friendly';
+
+export type RunMetrics = {
+  engine: Engine;
+  durationMs: number;
+  llmCalls: number;
+  inputTokens: number;
+  outputTokens: number;
+  repairs: number;
+};
+
 type VersionBase = {
   number: number;
   prompt: string;
   plan: Plan;
   createdAt: string;
+  metrics?: RunMetrics;
 };
 
 export type Version =
   | (VersionBase & { kind: 'SPEC'; spec: ToolSpec })
   | (VersionBase & { kind: 'CODE'; compiled: string; manifest: CodeManifest });
+export type CompareView = Engine | 'both';
+
+export type Comparison = {
+  versions: Partial<Record<Engine, number>>;
+  failed: Partial<Record<Engine, string>>;
+  view: CompareView;
+};
+
 export type Flow = {
   prompt: string;
+  compare?: boolean;
   stage: FlowStage;
   answers: Answer[];
   questions: Question[];
   plan?: Plan;
   /** What the planner decided to build: a form-and-result tool or custom code. */
   tier?: Tier;
+  planMetrics?: RunMetrics;
   seconds: number;
 };
 
@@ -65,16 +89,27 @@ export type StudioState = {
   device: Device;
   view: StudioView;
   reviewPlan: boolean;
+  engine: Engine;
+  style: StyleName | null;
+  compare: Comparison | null;
 };
 
 export type StudioAction =
-  | { type: 'submit'; prompt: string }
+  | { type: 'submit'; prompt: string; compare?: boolean }
   | { type: 'tick' }
   | { type: 'asked'; questions: Question[] }
   | { type: 'answered'; answers: Answer[] }
-  | { type: 'planned'; plan: Plan; tier: Tier }
+  | { type: 'planned'; plan: Plan; tier: Tier; metrics?: RunMetrics }
   | { type: 'approved' }
   | { type: 'built'; version: Version; toolId: string }
+  | {
+      type: 'compared';
+      toolId: string;
+      versions: Version[];
+      failed: Partial<Record<Engine, string>>;
+    }
+  | { type: 'compareView'; view: CompareView }
+  | { type: 'closeCompare' }
   | { type: 'failed'; message: string }
   | { type: 'dismissError' }
   | { type: 'replied'; message: string }
@@ -83,4 +118,6 @@ export type StudioAction =
   | { type: 'reset' }
   | { type: 'device'; device: Device }
   | { type: 'view'; view: StudioView }
-  | { type: 'reviewPlan'; value: boolean };
+  | { type: 'reviewPlan'; value: boolean }
+  | { type: 'engine'; engine: Engine }
+  | { type: 'style'; style: StyleName | null };

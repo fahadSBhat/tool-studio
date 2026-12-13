@@ -4,22 +4,31 @@
  *
  *   pnpm --filter @studio/athena eval
  *   pnpm --filter @studio/athena eval -- --only=spec-loan,code-todo --no-judge --concurrency=2
+ *   pnpm --filter @studio/athena eval -- --engine=adk
+ *   pnpm --filter @studio/athena eval -- --engine=both
  *
  * It calls Gemini with the key from `.env`, so it costs tokens. Model ids come from `infra_settings`
  * (`ai.models`); `--judge-model=<id>` runs the judge on a different model than the builder.
+ *
+ * `--engine` picks the framework: `langgraph` (the default), `adk` (Google ADK) or `both`. With `both`
+ * every case runs on each engine, with the same prompts, models and judge, and the report adds a
+ * side-by-side comparison. A judge is always a plain LangGraph-side model call, so it is the same for both.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { getEnvs } from '../config/config';
 import { createDatabase } from '../database/database';
-import { AGENT_CALLER_RETRY } from '../agent/agent.constants';
-import { runBuildGraph, runCodeBuildGraph, runPlanGraph } from '../agent/agent.graph';
+import { emptyUsage } from '../agent/agent.contract';
+import type { AgentEngine, AgentEngineId, RunMetrics } from '../agent/agent.contract';
 import type { JsonCaller } from '../agent/agent.graph';
 import { createGeminiCaller } from '../agent/agent.model';
 import { infraSettings } from '../infra-settings/infra-settings.entity';
+import { renderComparison } from './evals.compare';
+import type { EngineRun } from './evals.compare';
 import { EVAL_CASES } from './evals.dataset';
 import type { EvalCase, ExpectedFit } from './evals.dataset';
+import { makeEngine, parseEngines, withRetry } from './evals.engines';
 import { judgeArtifact } from './evals.judge';
 import type { Artifact } from './evals.judge';
 import { renderMarkdown, summarize } from './evals.metrics';
@@ -39,27 +48,6 @@ const flags = Object.fromEntries(
 /** The runner is a command line tool, so it writes straight to the terminal. */
 const say = (text: string) => process.stdout.write(`${text}\n`);
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-const TRANSIENT =
-  /\b(429|500|502|503|504)\b|overloaded|high demand|UNAVAILABLE|timed out|fetch failed/i;
-
-/** Retries a model call a few times when Google answers with a rate limit or a busy error. */
-const withRetry =
-  (call: JsonCaller): JsonCaller =>
-  async (input) => {
-    for (let attempt = 0; ; attempt += 1) {
-      try {
-        return await call(input);
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        const delay = AGENT_CALLER_RETRY.delaysMs[attempt];
-        if (delay === undefined || !TRANSIENT.test(message)) throw error;
-        await sleep(delay);
-      }
-    }
-  };
-
 const errorMessage = (error: unknown) =>
   (error instanceof Error ? error.message : String(error))
     .replace(/\b(?:AQ\.|AIza)[\w.-]{10,}/g, '[key]')
@@ -67,11 +55,12 @@ const errorMessage = (error: unknown) =>
 
 async function runCase(
   entry: EvalCase,
-  call: JsonCaller,
+  engine: AgentEngine,
   judgeCall: JsonCaller | null,
 ): Promise<CaseResult> {
   const started = Date.now();
   const acceptable: ExpectedFit[] = [entry.expect, ...(entry.alsoAccept ?? [])];
+  const usage = emptyUsage();
   const result: CaseResult = {
     id: entry.id,
     expect: entry.expect,
@@ -79,29 +68,37 @@ async function runCase(
     decided: 'error',
     questionsAsked: false,
     timing: { total: 0 },
+    usage,
+  };
+  const spend = (metrics: RunMetrics) => {
+    usage.llmCalls += metrics.llmCalls;
+    usage.inputTokens += metrics.inputTokens;
+    usage.outputTokens += metrics.outputTokens;
   };
   try {
     // Plan: if the planner asks questions, answer each with its first option, like a hurried user.
     const planStarted = Date.now();
     let answers: { question: string; answer: string }[] = [];
-    let planned = await runPlanGraph(call, {
+    let planned = await engine.plan({
       prompt: entry.prompt,
       answers,
       base: null,
       codeEnabled: true,
     });
+    spend(planned.metrics);
     if (planned.outcome.status === 'questions') {
       result.questionsAsked = true;
       answers = planned.outcome.questions.map((question) => ({
         question: question.question,
         answer: question.options[0] ?? 'You decide',
       }));
-      planned = await runPlanGraph(call, {
+      planned = await engine.plan({
         prompt: entry.prompt,
         answers,
         base: null,
         codeEnabled: true,
       });
+      spend(planned.metrics);
     }
     result.timing.plan = Date.now() - planStarted;
     const outcome = planned.outcome;
@@ -125,13 +122,14 @@ async function runCase(
       const buildStarted = Date.now();
       const input = { prompt: entry.prompt, answers, plan: outcome.plan, base: null };
       if (outcome.tier === 'CODE') {
-        const built = await runCodeBuildGraph(call, input);
+        const built = await engine.buildCode(input);
+        spend(built.metrics);
         result.timing.build = Date.now() - buildStarted;
         const smoke = built.result ? await renderSmoke(built.result.source) : null;
         result.build = {
           tier: 'CODE',
           ok: built.result !== null,
-          repairs: built.repairs,
+          repairs: built.metrics.repairs,
           rendered: smoke?.ok ?? false,
           failureCodes: built.issues.map((issue) => issue.code),
         };
@@ -144,12 +142,13 @@ async function runCase(
           };
         }
       } else {
-        const built = await runBuildGraph(call, { ...input, base: null });
+        const built = await engine.build({ ...input, base: null });
+        spend(built.metrics);
         result.timing.build = Date.now() - buildStarted;
         result.build = {
           tier: 'SPEC',
           ok: built.spec !== null,
-          repairs: built.repairs,
+          repairs: built.metrics.repairs,
           failureCodes: built.issues.map((issue) => issue.code),
         };
         if (built.spec) artifact = { kind: 'spec', spec: built.spec };
@@ -194,7 +193,7 @@ async function main() {
 
   const judgeModel =
     typeof flags['judge-model'] === 'string' ? flags['judge-model'] : models.strong;
-  const call = withRetry(createGeminiCaller(envs.ai.apiKey, models));
+  const engineIds = parseEngines(typeof flags.engine === 'string' ? flags.engine : undefined);
   const judgeCall =
     flags['no-judge'] === 'true'
       ? null
@@ -208,42 +207,64 @@ async function main() {
   say(
     `Running ${cases.length} cases (concurrency ${concurrency}) on ${models.fast} / ${models.strong}`,
   );
+  say(`Engine: ${engineIds.join(', ')}`);
   say(judgeCall ? `Judge: ${judgeModel}` : 'Judge: off');
 
+  const tagsById = Object.fromEntries(EVAL_CASES.map((entry) => [entry.id, entry.tags]));
+  const date = new Date().toISOString();
+  const stamp = date.replace(/[:.]/g, '-');
+  const dir = join(process.cwd(), 'evals', 'reports');
+  mkdirSync(dir, { recursive: true });
+  const modelsText = `planner ${models.fast}, builder ${models.strong}${judgeCall ? `, judge ${judgeModel}` : ''}`;
+
+  const runs: EngineRun[] = [];
+  for (const id of engineIds) {
+    const run = await runEngine(id, envs.ai.apiKey, models, cases, concurrency, judgeCall);
+    const summary = summarize(run, tagsById);
+    runs.push({ engine: id, results: run, summary });
+    const markdown = renderMarkdown(summary, { date: date.slice(0, 10), models: modelsText });
+    const name = engineIds.length === 1 && id === 'langgraph' ? stamp : `${stamp}-${id}`;
+    writeFileSync(
+      join(dir, `${name}.json`),
+      JSON.stringify({ date, engine: id, models, summary, results: run }, null, 2),
+    );
+    writeFileSync(join(dir, `${name}.md`), markdown);
+    say(`\n[${id}]\n${markdown}`);
+    say(`Report: evals/reports/${name}.json`);
+  }
+
+  if (runs.length > 1) {
+    const comparison = renderComparison(runs, { date: date.slice(0, 10), models: modelsText });
+    writeFileSync(join(dir, `${stamp}-compare.md`), comparison);
+    say(`\n${comparison}`);
+    say(`Comparison: evals/reports/${stamp}-compare.md`);
+  }
+}
+
+async function runEngine(
+  id: AgentEngineId,
+  apiKey: string,
+  models: { fast: string; strong: string },
+  cases: EvalCase[],
+  concurrency: number,
+  judgeCall: JsonCaller | null,
+): Promise<CaseResult[]> {
+  const engine = makeEngine(id, apiKey, models);
   const results: CaseResult[] = [];
   const queue = [...cases];
   const worker = async () => {
     for (let entry = queue.shift(); entry; entry = queue.shift()) {
-      const result = await runCase(entry, call, judgeCall);
+      const result = await runCase(entry, engine, judgeCall);
       results.push(result);
       const verdict = result.judge ? ` judge=${result.judge.verdict}` : '';
       const repairs = result.build ? ` repairs=${result.build.repairs}` : '';
       say(
-        `${String(results.length).padStart(2)}/${cases.length} ${entry.id.padEnd(18)} expect=${entry.expect} decided=${result.decided}${repairs}${verdict} ${(result.timing.total / 1000).toFixed(1)}s${result.error ? ` ERROR ${result.error}` : ''}`,
+        `[${id}] ${String(results.length).padStart(2)}/${cases.length} ${entry.id.padEnd(18)} expect=${entry.expect} decided=${result.decided}${repairs}${verdict} ${(result.timing.total / 1000).toFixed(1)}s${result.error ? ` ERROR ${result.error}` : ''}`,
       );
     }
   };
   await Promise.all(Array.from({ length: concurrency }, worker));
-  results.sort((a, b) => a.id.localeCompare(b.id));
-
-  const tagsById = Object.fromEntries(EVAL_CASES.map((entry) => [entry.id, entry.tags]));
-  const summary = summarize(results, tagsById);
-  const date = new Date().toISOString();
-  const markdown = renderMarkdown(summary, {
-    date: date.slice(0, 10),
-    models: `planner ${models.fast}, builder ${models.strong}${judgeCall ? `, judge ${judgeModel}` : ''}`,
-  });
-
-  const dir = join(process.cwd(), 'evals', 'reports');
-  mkdirSync(dir, { recursive: true });
-  const stamp = date.replace(/[:.]/g, '-');
-  writeFileSync(
-    join(dir, `${stamp}.json`),
-    JSON.stringify({ date, models, summary, results }, null, 2),
-  );
-  writeFileSync(join(dir, `${stamp}.md`), markdown);
-  say(`\n${markdown}`);
-  say(`Report: evals/reports/${stamp}.json`);
+  return results.sort((a, b) => a.id.localeCompare(b.id));
 }
 
 main().catch((error: unknown) => {

@@ -58,11 +58,15 @@ const MOUNT_SOURCE = `(function () {
   }
 })();`;
 
-const BASE_CSS = `*,*::before,*::after{box-sizing:border-box}
+const BASE_CSS = `@layer host,theme,base,components,utilities;
+@layer host{
+*,*::before,*::after{box-sizing:border-box}
 html,body{margin:0;min-height:100%}
 body{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-size:15px;line-height:1.5;padding:16px;background:var(--background);color:var(--foreground)}
 button,input,select,textarea{font:inherit;color:inherit}
-:focus-visible{outline:2px solid var(--primary);outline-offset:2px}`;
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+html:has(style[data-tool-css]) body{padding:0}
+}`;
 
 /** A closing script tag inside inline script would end it early, so it is escaped. */
 const inline = (script: string) => script.replace(/<\/(script)/gi, '<\\/$1');
@@ -74,11 +78,17 @@ export type SandboxInput = {
   compiled: string;
   /** Theme variables as `--name: value;` declarations. */
   themeCss: string;
+  dark?: boolean;
 };
 
-export const buildSandboxDocument = ({ runtime, compiled, themeCss }: SandboxInput): string =>
+export const buildSandboxDocument = ({
+  runtime,
+  compiled,
+  themeCss,
+  dark = false,
+}: SandboxInput): string =>
   [
-    '<!doctype html><html><head><meta charset="utf-8">',
+    `<!doctype html><html${dark ? ' class="dark"' : ''}><head><meta charset="utf-8">`,
     `<meta http-equiv="Content-Security-Policy" content="${SANDBOX_CSP}">`,
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     `<style>:root{color-scheme:light dark;${themeCss}}${BASE_CSS}</style>`,

@@ -20,9 +20,12 @@ import {
   planUser,
   repairUser,
 } from './agent.prompts';
-import { STYLE_PRESETS, styleOptions } from './agent.styles';
+import { decideIntake } from './agent.rules';
 import { intakeSchema, planSchema } from './agent.schemas';
 import type { Answer, Base, Intake, Plan, PlanOutcome, Tier } from './agent.schemas';
+import type { StyleName } from './agent.styles';
+
+export { MAX_ANSWERS, wantsToStop } from './agent.rules';
 
 /** Thrown when the model's reply is not usable JSON (empty, truncated, not an object). */
 export class AgentJsonError extends Error {}
@@ -54,19 +57,6 @@ export const callParsed = async <S extends z.ZodType>(
   }
   throw last;
 };
-/** Most answers kept before the agent decides on its own: about four rounds of two or three questions. */
-export const MAX_ANSWERS = 10;
-
-const STOP_PHRASE =
-  /\b(build it as[ -]?is|as it is|just build( it)?|go ahead and build|your choice)\b/i;
-
-/** True when the user wants to stop being asked: they said so, handed the choice over, or answered enough. */
-export const wantsToStop = (prompt: string, answers: Answer[]): boolean => {
-  if (answers.length >= MAX_ANSWERS) return true;
-  const last = answers[answers.length - 1];
-  return STOP_PHRASE.test(prompt) || (last ? STOP_PHRASE.test(last.answer) : false);
-};
-
 const appendTrace = (current: string[], next: string[]) => current.concat(next);
 
 // ---------------------------------------------------------------------------
@@ -78,6 +68,7 @@ const PlanState = Annotation.Root({
   answers: Annotation<Answer[]>(),
   base: Annotation<Base | null>(),
   codeEnabled: Annotation<boolean>(),
+  style: Annotation<StyleName | null | undefined>(),
   intake: Annotation<Intake | null>(),
   tier: Annotation<Tier | null>(),
   outcome: Annotation<PlanOutcome | null>(),
@@ -96,58 +87,20 @@ export const createPlanGraph = (call: JsonCaller) =>
         },
         intakeSchema,
       );
-      // Keep asking round after round until the request is clear. It stops when the user says to build
-      // it as it is, hands the choice over, or after a generous cap so a chat can never loop forever.
-      const asked = new Set(state.answers.map((entry) => entry.question.trim().toLowerCase()));
-      let questions = wantsToStop(state.prompt, state.answers)
-        ? []
-        : intake.questions.filter((entry) => !asked.has(entry.question.trim().toLowerCase()));
-      // Anything with its own interface gets a visual style choice, unless the user already named one.
-      const fresh = !state.base || intake.scope === 'rewrite';
-      if (intake.fit === 'code' && fresh && state.answers.length === 0) {
-        const named = STYLE_PRESETS.some((preset) =>
-          state.prompt.toLowerCase().includes(preset.name.toLowerCase()),
-        );
-        const styleAsked = questions.some((entry) => /style|look|feel/i.test(entry.question));
-        if (!named && !styleAsked && !wantsToStop(state.prompt, state.answers)) {
-          questions = [
-            ...questions.slice(0, 2),
-            { id: 'style', question: 'Which style should it have?', options: styleOptions() },
-          ];
-        }
-      }
-      // A greeting or plain question is answered by this one call; nothing is planned or built.
-      if (intake.fit === 'chat' && intake.reason.trim()) {
-        return {
-          intake,
-          trace: ['understand: chat'],
-          outcome: { status: 'reply', message: intake.reason.trim() } satisfies PlanOutcome,
-        };
-      }
-      const codeOff = intake.fit === 'code' && !state.codeEnabled;
-      if (intake.fit === 'unsupported' || codeOff) {
-        return {
-          intake,
-          trace: ['understand: unsupported'],
-          outcome: {
-            status: 'unsupported',
-            message:
-              (codeOff
-                ? 'Custom code tools are switched off right now, so that cannot be built.'
-                : intake.reason) || 'That is not something Tool Studio can build yet.',
-          } satisfies PlanOutcome,
-        };
-      }
-      const tier: Tier = intake.fit === 'code' ? 'CODE' : 'SPEC';
-      if (questions.length > 0) {
-        return {
-          intake,
-          tier,
-          trace: [`understand: ${questions.length} question(s)`],
-          outcome: { status: 'questions', questions } satisfies PlanOutcome,
-        };
-      }
-      return { intake, tier, trace: [`understand: clear (${tier})`] };
+      const decision = decideIntake({
+        intake,
+        prompt: state.prompt,
+        answers: state.answers,
+        base: state.base,
+        codeEnabled: state.codeEnabled,
+        style: state.style,
+      });
+      return {
+        intake,
+        ...(decision.tier ? { tier: decision.tier } : {}),
+        ...(decision.outcome ? { outcome: decision.outcome } : {}),
+        trace: [decision.trace],
+      };
     })
     .addNode('plan', async (state) => {
       if (!state.intake) throw new Error('plan ran before understand');
@@ -176,6 +129,7 @@ export type PlanRun = {
   answers: Answer[];
   base: Base | null;
   codeEnabled: boolean;
+  style?: StyleName | null;
 };
 
 export const runPlanGraph = async (call: JsonCaller, input: PlanRun) => {
@@ -281,10 +235,11 @@ export const runBuildGraph = async (call: JsonCaller, input: BuildRun) => {
 // ---------------------------------------------------------------------------
 
 export type CodeResult = { manifest: CodeManifest; source: string; compiled: string };
-type CodeDraft = { manifest: unknown; source: unknown };
+export type CodeDraft = { manifest: unknown; source: unknown };
 
 const CodeBuildState = Annotation.Root({
   prompt: Annotation<string>(),
+  style: Annotation<StyleName | null | undefined>(),
   answers: Annotation<Answer[]>(),
   plan: Annotation<Plan | null>(),
   base: Annotation<Base | null>(),
@@ -295,7 +250,7 @@ const CodeBuildState = Annotation.Root({
   trace: Annotation<string[]>({ reducer: appendTrace, default: () => [] }),
 });
 
-const asDraft = (value: unknown): CodeDraft | null =>
+export const asDraft = (value: unknown): CodeDraft | null =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
     ? { manifest: (value as CodeDraft).manifest, source: (value as CodeDraft).source }
     : null;
@@ -358,7 +313,7 @@ export const createCodeBuildGraph = (
         await callForDraft(
           call,
           CODE_BUILD_SYSTEM,
-          codeBuildUser(state.prompt, state.answers, state.plan, state.base),
+          codeBuildUser(state.prompt, state.answers, state.plan, state.base, state.style),
           CODE_MODEL_TIER,
         ),
       ),
@@ -399,6 +354,7 @@ export type CodeBuildRun = {
   answers: Answer[];
   plan: Plan | null;
   base: Base | null;
+  style?: StyleName | null;
 };
 
 export const runCodeBuildGraph = async (

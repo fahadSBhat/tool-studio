@@ -1,3 +1,5 @@
+import type { StyleName } from '@/types/studio';
+
 export const STUDIO_TEXT = {
   appName: 'Tool Studio',
   appsLabel: 'Your apps',
@@ -7,6 +9,16 @@ export const STUDIO_TEXT = {
   chat: 'Chat',
   preview: 'Preview',
 } as const;
+
+export const STYLE_NAMES = [
+  'Modern',
+  'Minimal',
+  'Creative',
+  'Professional',
+  'Friendly',
+] as const satisfies readonly StyleName[];
+
+export const STYLE_STORAGE_KEY = 'studio.style';
 
 export const API_ENDPOINTS = {
   TOOLS: '/api/v1/tools',

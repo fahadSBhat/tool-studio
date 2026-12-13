@@ -3,8 +3,12 @@ import type { Answer } from './agent.schemas';
 /**
  * Visual styles offered to the user when a tool has its own interface. The name and description are
  * shown as the answer options; the guidance is only given to the builder, never to the user.
- * Colours always come from the theme variables, so a style changes shape, spacing and mood, not brand colours.
+ * Colours come from the theme by default, so a style changes shape, spacing and mood, not brand colours.
+ * If the person asks for particular colours, that request wins over a style's mention of the primary colour.
  */
+export const STYLE_NAMES = ['Modern', 'Minimal', 'Creative', 'Professional', 'Friendly'] as const;
+export type StyleName = (typeof STYLE_NAMES)[number];
+
 export interface StylePreset {
   name: string;
   description: string;
@@ -48,6 +52,32 @@ export const STYLE_PRESETS: readonly StylePreset[] = [
 export const styleOptions = (): string[] =>
   STYLE_PRESETS.map((preset) => `${preset.name} — ${preset.description}`);
 
+export const COLOUR_QUESTION_TEXT = 'Which primary and secondary colours should it use?';
+
+export const COLOUR_QUESTION = /colou?rs?\b|palette/i;
+
+export const APP_COLOURS_OPTION = "App colours — keep the app's own theme";
+
+export const colourOptions = (): string[] => [
+  'Gold and green — gold primary, green secondary',
+  'Blue and orange — blue primary, orange secondary',
+  'Teal and coral — teal primary, coral secondary',
+  'Black and white — black primary, white secondary',
+  APP_COLOURS_OPTION,
+];
+
+export const pickedColours = (answers: Answer[]): string | null => {
+  for (const entry of answers) {
+    if (!COLOUR_QUESTION.test(entry.question)) continue;
+    const text = entry.answer.trim();
+    if (!text || /^(app colou?rs|you choose|your choice|any|no preference|default)\b/i.test(text)) {
+      return null;
+    }
+    return text;
+  }
+  return null;
+};
+
 /** The preset the user picked, found by the name an answer starts with. */
 export const pickedStyle = (answers: Answer[]): StylePreset | null => {
   for (const entry of answers) {
@@ -57,3 +87,6 @@ export const pickedStyle = (answers: Answer[]): StylePreset | null => {
   }
   return null;
 };
+
+export const styleNamed = (name: string | null | undefined): StylePreset | null =>
+  STYLE_PRESETS.find((preset) => preset.name === name) ?? null;

@@ -1,4 +1,11 @@
-import type { StudioAction, StudioState } from '@/types/studio';
+import type { Comparison, Engine, StudioAction, StudioState } from '@/types/studio';
+
+import { ENGINE_LABELS } from './studio.utility';
+
+const failureText = (failed: Partial<Record<Engine, string>>) =>
+  (Object.keys(failed) as Engine[])
+    .map((engine) => `${ENGINE_LABELS[engine]} could not build it: ${failed[engine]}`)
+    .join(' ');
 
 export const initialStudioState: StudioState = {
   toolId: null,
@@ -10,6 +17,9 @@ export const initialStudioState: StudioState = {
   device: 'desktop',
   view: 'chat',
   reviewPlan: true,
+  engine: 'langgraph',
+  style: null,
+  compare: null,
 };
 
 export const studioReducer = (state: StudioState, action: StudioAction): StudioState => {
@@ -17,7 +27,14 @@ export const studioReducer = (state: StudioState, action: StudioAction): StudioS
     case 'submit':
       return {
         ...state,
-        flow: { prompt: action.prompt, stage: 'planning', answers: [], questions: [], seconds: 0 },
+        flow: {
+          prompt: action.prompt,
+          stage: 'planning',
+          answers: [],
+          questions: [],
+          seconds: 0,
+          ...(action.compare ? { compare: true } : {}),
+        },
         error: null,
         reply: null,
         view: 'chat',
@@ -57,6 +74,7 @@ export const studioReducer = (state: StudioState, action: StudioAction): StudioS
               stage: 'review',
               plan: action.plan,
               tier: action.tier,
+              planMetrics: action.metrics,
               seconds: 0,
             },
           }
@@ -72,9 +90,36 @@ export const studioReducer = (state: StudioState, action: StudioAction): StudioS
         error: null,
         versions: [...state.versions, action.version],
         current: action.version.number,
+        compare: null,
         flow: null,
         view: 'preview',
       };
+    case 'compared': {
+      const last = action.versions.at(-1);
+      if (!last) {
+        return { ...state, flow: null, error: failureText(action.failed), view: 'chat' };
+      }
+      const byEngine: Comparison['versions'] = {};
+      for (const version of action.versions) {
+        if (version.metrics) byEngine[version.metrics.engine] = version.number;
+      }
+      const engines = Object.keys(byEngine) as Engine[];
+      return {
+        ...state,
+        toolId: action.toolId,
+        error: Object.keys(action.failed).length > 0 ? failureText(action.failed) : null,
+        versions: [...state.versions, ...action.versions],
+        current: last.number,
+        compare:
+          engines.length > 1 ? { versions: byEngine, failed: action.failed, view: 'both' } : null,
+        flow: null,
+        view: 'preview',
+      };
+    }
+    case 'compareView':
+      return state.compare ? { ...state, compare: { ...state.compare, view: action.view } } : state;
+    case 'closeCompare':
+      return { ...state, compare: null };
     case 'failed':
       return { ...state, flow: null, error: action.message, view: 'chat' };
     case 'dismissError':
@@ -82,15 +127,25 @@ export const studioReducer = (state: StudioState, action: StudioAction): StudioS
     case 'cancel':
       return { ...state, flow: null };
     case 'preview':
-      return { ...state, current: action.number, view: 'preview' };
+      return { ...state, current: action.number, compare: null, view: 'preview' };
     case 'reset':
-      return { ...initialStudioState, device: state.device, reviewPlan: state.reviewPlan };
+      return {
+        ...initialStudioState,
+        device: state.device,
+        reviewPlan: state.reviewPlan,
+        engine: state.engine,
+        style: state.style,
+      };
     case 'device':
       return { ...state, device: action.device };
     case 'view':
       return { ...state, view: action.view };
     case 'reviewPlan':
       return { ...state, reviewPlan: action.value };
+    case 'style':
+      return { ...state, style: action.style };
+    case 'engine':
+      return state.flow ? state : { ...state, engine: action.engine };
     default:
       return state;
   }

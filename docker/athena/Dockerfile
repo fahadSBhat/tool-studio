@@ -29,6 +29,8 @@ RUN pnpm install --frozen-lockfile
 COPY apps/athena apps/athena
 COPY packages/daedalus packages/daedalus
 COPY packages/eslint-config packages/eslint-config
+# The UI kit's components and theme, which the API bundles into custom tools' runtime and styles.
+COPY packages/iris packages/iris
 COPY packages/prettier-config packages/prettier-config
 COPY packages/themis packages/themis
 COPY packages/typescript-config packages/typescript-config

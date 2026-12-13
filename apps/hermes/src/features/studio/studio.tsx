@@ -13,7 +13,7 @@ import { STUDIO_TEXT } from './studio.constants';
 import { useStudioFlow } from './studio.hooks';
 
 export const Studio = () => {
-  const { state, dispatch, answer, restore } = useStudioFlow();
+  const { state, dispatch, answer, restore, keep, chooseStyle } = useStudioFlow();
   const [shareOpen, setShareOpen] = useState(false);
   const version = state.versions.find((entry) => entry.number === state.current);
 
@@ -46,12 +46,19 @@ export const Studio = () => {
           dispatch={dispatch}
           onAnswer={answer}
           onRestore={restore}
+          onStyle={chooseStyle}
           active={state.view === 'chat'}
         />
         <StudioPreview
           device={state.device}
           active={state.view === 'preview'}
           version={version}
+          versions={state.versions}
+          onSelectVersion={(number) => dispatch({ type: 'preview', number })}
+          compare={state.compare}
+          onCompareView={(view) => dispatch({ type: 'compareView', view })}
+          onKeep={keep}
+          onCloseCompare={() => dispatch({ type: 'closeCompare' })}
           toolId={state.toolId}
           stage={state.flow?.stage}
         />
