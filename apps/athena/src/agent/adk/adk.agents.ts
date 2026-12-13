@@ -186,6 +186,7 @@ const codePrompt: DraftPrompt = (context) => {
       read<Answer[]>(context, STATE.answers) ?? [],
       read<Plan | null>(context, STATE.plan) ?? null,
       read<Base | null>(context, STATE.base) ?? null,
+      read<string | null>(context, STATE.style) ?? null,
     ),
   };
 };

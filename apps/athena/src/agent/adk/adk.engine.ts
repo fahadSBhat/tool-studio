@@ -44,6 +44,7 @@ export class AdkEngine implements AgentEngine {
         [STATE.answers]: input.answers,
         [STATE.base]: input.base,
         [STATE.codeEnabled]: input.codeEnabled,
+        [STATE.style]: input.style ?? null,
       },
       LLM_AGENTS,
     );
@@ -86,6 +87,7 @@ export class AdkEngine implements AgentEngine {
         [STATE.answers]: input.answers,
         [STATE.plan]: input.plan,
         [STATE.base]: input.base,
+        [STATE.style]: input.style ?? null,
         [STATE.issues]: [],
       },
       LLM_AGENTS,

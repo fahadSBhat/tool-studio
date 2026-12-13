@@ -1,4 +1,4 @@
-﻿# Decision log
+# Decision log
 
 Append-only. Entries live in `docs/decisions/<module>.md`, numbered globally and dated. Add a row here for every new entry.
 

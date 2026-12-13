@@ -98,7 +98,7 @@ export class ToolService {
     try {
       const base = dto.toolId ? await this.latestBase(user, dto.toolId) : null;
       const { outcome, trace, metrics } = await this.agent.plan(
-        { prompt: dto.prompt, answers: dto.answers, base },
+        { prompt: dto.prompt, answers: dto.answers, base, style: dto.style },
         dto.engine,
       );
       return { ...outcome, trace, metrics };
@@ -396,7 +396,7 @@ export class ToolService {
       plan: dto.plan ?? null,
     };
     if (dto.tier === 'CODE') {
-      const built = await this.agent.buildCode({ ...input, base }, dto.engine);
+      const built = await this.agent.buildCode({ ...input, base, style: dto.style }, dto.engine);
       this.logger.log(`code tool built with ${built.repairs} repair(s) (${dto.engine})`);
       return {
         content: {

@@ -1,4 +1,4 @@
-﻿# Tool Studio
+# Tool Studio
 
 Describe a small tool in plain English and get a working, shareable one: calculators, planners, checklists, trackers.
 

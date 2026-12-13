@@ -1,4 +1,4 @@
-﻿# Tool creation decisions
+# Tool creation decisions
 
 ## 009. Tool specs are data checked by `@studio/daedalus`, not generated code
 

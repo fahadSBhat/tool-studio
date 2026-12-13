@@ -1,4 +1,4 @@
-﻿import { codeManifestSchema, scanCode, verifySpec } from '@studio/daedalus';
+import { codeManifestSchema, scanCode, verifySpec } from '@studio/daedalus';
 import type { CodeManifest, Issue, ToolSpec } from '@studio/daedalus';
 import { Annotation, END, START, StateGraph } from '@langchain/langgraph';
 import { z } from 'zod';
@@ -23,6 +23,7 @@ import {
 import { decideIntake } from './agent.rules';
 import { intakeSchema, planSchema } from './agent.schemas';
 import type { Answer, Base, Intake, Plan, PlanOutcome, Tier } from './agent.schemas';
+import type { StyleName } from './agent.styles';
 
 export { MAX_ANSWERS, wantsToStop } from './agent.rules';
 
@@ -67,6 +68,7 @@ const PlanState = Annotation.Root({
   answers: Annotation<Answer[]>(),
   base: Annotation<Base | null>(),
   codeEnabled: Annotation<boolean>(),
+  style: Annotation<StyleName | null | undefined>(),
   intake: Annotation<Intake | null>(),
   tier: Annotation<Tier | null>(),
   outcome: Annotation<PlanOutcome | null>(),
@@ -91,6 +93,7 @@ export const createPlanGraph = (call: JsonCaller) =>
         answers: state.answers,
         base: state.base,
         codeEnabled: state.codeEnabled,
+        style: state.style,
       });
       return {
         intake,
@@ -126,6 +129,8 @@ export type PlanRun = {
   answers: Answer[];
   base: Base | null;
   codeEnabled: boolean;
+  /** The style the user set once and the studio remembered; with one, the planner never asks for it. */
+  style?: StyleName | null;
 };
 
 export const runPlanGraph = async (call: JsonCaller, input: PlanRun) => {
@@ -235,6 +240,7 @@ export type CodeDraft = { manifest: unknown; source: unknown };
 
 const CodeBuildState = Annotation.Root({
   prompt: Annotation<string>(),
+  style: Annotation<StyleName | null | undefined>(),
   answers: Annotation<Answer[]>(),
   plan: Annotation<Plan | null>(),
   base: Annotation<Base | null>(),
@@ -308,7 +314,7 @@ export const createCodeBuildGraph = (
         await callForDraft(
           call,
           CODE_BUILD_SYSTEM,
-          codeBuildUser(state.prompt, state.answers, state.plan, state.base),
+          codeBuildUser(state.prompt, state.answers, state.plan, state.base, state.style),
           CODE_MODEL_TIER,
         ),
       ),
@@ -349,6 +355,8 @@ export type CodeBuildRun = {
   answers: Answer[];
   plan: Plan | null;
   base: Base | null;
+  /** The style the user set once and the studio remembered. */
+  style?: StyleName | null;
 };
 
 export const runCodeBuildGraph = async (

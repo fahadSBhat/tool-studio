@@ -5,6 +5,10 @@ import type { Answer } from './agent.schemas';
  * shown as the answer options; the guidance is only given to the builder, never to the user.
  * Colours always come from the theme variables, so a style changes shape, spacing and mood, not brand colours.
  */
+/** The names the API accepts as a remembered style. Kept equal to STYLE_PRESETS by a test. */
+export const STYLE_NAMES = ['Modern', 'Minimal', 'Creative', 'Professional', 'Friendly'] as const;
+export type StyleName = (typeof STYLE_NAMES)[number];
+
 export interface StylePreset {
   name: string;
   description: string;
@@ -57,3 +61,7 @@ export const pickedStyle = (answers: Answer[]): StylePreset | null => {
   }
   return null;
 };
+
+/** The preset with this name, or null. Used for the style the user chose earlier and the studio remembered. */
+export const styleNamed = (name: string | null | undefined): StylePreset | null =>
+  STYLE_PRESETS.find((preset) => preset.name === name) ?? null;
