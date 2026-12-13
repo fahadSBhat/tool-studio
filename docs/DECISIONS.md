@@ -12,3 +12,7 @@ Append-only. Entries live in `docs/decisions/<module>.md`, numbered globally and
 | 006 | auth    | Email OTP uses the reference TOTP design; no Google login in v1        | 2026-12-13 |
 | 007 | auth    | Credential routes never trigger refresh-and-redirect                   | 2026-12-13 |
 | 008 | ui      | Studio design ported from the app builder, themed only through tokens  | 2026-12-13 |
+| 009 | tools   | Tool specs are data checked by `daedalus`, not generated code          | 2026-12-13 |
+| 010 | tools   | Versions are immutable, enforced by a database trigger                 | 2026-12-13 |
+| 011 | tools   | Saved results are recomputed server-side with an author name snapshot  | 2026-12-13 |
+| 012 | tools   | Template generator first; Gemini agent behind the same interface       | 2026-12-13 |

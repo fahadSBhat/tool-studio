@@ -33,6 +33,7 @@
     "script:user": "pnpm --filter @studio/athena script:user"
   },
   "devDependencies": {
+    "eslint": "10.16.0",
     "husky": "9.1.7",
     "lint-staged": "17.6.3",
     "prettier": "3.10.2",

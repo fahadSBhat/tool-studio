@@ -4,9 +4,11 @@ import { Pool } from 'pg';
 import * as authEntity from '../auth/auth.entity';
 import * as groupEntity from '../group/group.entity';
 import * as infraSettingsEntity from '../infra-settings/infra-settings.entity';
+import * as toolEntity from '../tool/tool.entity';
 import * as userEntity from '../user/user.entity';
 
 export const schema = {
+  ...toolEntity,
   ...userEntity,
   ...groupEntity,
   ...authEntity,
