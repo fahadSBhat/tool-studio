@@ -3,15 +3,15 @@ import {
   Controller,
   Delete,
   Get,
-  Header,
   HttpCode,
   Param,
   Patch,
   Post,
   Query,
   Req,
+  Res,
 } from '@nestjs/common';
-import type { FastifyRequest } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { getRuntime } from '../agent/agent.compile';
 import { ZodValidationPipe } from '../pipes';
 import { paginationQuerySchema, uuidSchema } from '../utilities/schemas';
@@ -76,11 +76,26 @@ export class ToolController {
     return this.toolService.list(request.user, query);
   }
 
-  /** React for the sandbox page, bundled once. Declared before :id so it is not read as an id. */
+  /**
+   * React and the UI kit for the sandbox page, bundled once. Declared before :id so it is not read as an id.
+   *
+   * It is checked on every load (an ETag from the bundle's hash, answered with 304 when nothing changed)
+   * instead of cached for an hour: tools are compiled against exactly this bundle, so a browser holding
+   * an older one would run a new tool without the parts it imports and show "could not start".
+   */
   @Get('runtime')
-  @Header('Cache-Control', 'private, max-age=3600')
-  runtime() {
-    return getRuntime();
+  async runtime(
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<{ js: string; hash: string } | undefined> {
+    const runtime = await getRuntime();
+    const etag = `"${runtime.hash}"`;
+    void reply.header('Cache-Control', 'private, no-cache').header('ETag', etag);
+    if (request.headers['if-none-match'] === etag) {
+      void reply.status(304);
+      return undefined;
+    }
+    return runtime;
   }
 
   @Get(':id')

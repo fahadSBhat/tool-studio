@@ -25,7 +25,7 @@ The model only drafts. Verifiers, safety scans and the compiler decide what is a
 - **Spec engine** (`@studio/daedalus`): the tool format, a safe formula language, a verifier, the custom-tool manifest and safety scan, and six templates used as fixtures. Shared by the API and the browser.
 - **Evals**: 23 fixed requests run through the real agent and are scored by deterministic checks and an LLM judge. `--engine=both` runs the same cases on each engine and writes a side-by-side comparison.
 
-Not built yet: public sharing, streaming of agent progress, and a Tailwind and shadcn look for custom tools (they use plain CSS with the app's theme variables today).
+Not built yet: public sharing and streaming of agent progress. Custom tools are styled with Tailwind and a fixed set of the app's shadcn components.
 
 ## Stack
 

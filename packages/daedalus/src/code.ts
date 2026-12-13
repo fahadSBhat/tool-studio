@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PALETTE_ATTRIBUTE, paletteGuide, paletteOf, resolveUiImport } from './ui-kit.ts';
 import type { Issue } from './verify.ts';
 
 export const MAX_CODE_BYTES = 60_000;
@@ -89,11 +90,125 @@ const RULES: Rule[] = [
   },
   {
     code: 'E_CODE_IMPORT',
-    pattern: /\bimport\s*\(|\brequire\s*\(|\bfrom\s+['"](?!react['"])/,
+    pattern: /\bimport\s*\(|\brequire\s*\(/,
     message:
-      "Only `import ... from 'react'` is allowed. No other packages, files or dynamic imports.",
+      'Dynamic imports and require are not allowed. Use static imports from the allowed list.',
   },
 ];
+
+const ALLOWED_IMPORTS_TEXT =
+  "Allowed imports: 'react', 'lucide-react' (listed icons only), '@/lib/utils' (cn only) and " +
+  "'@/components/ui/<name>' for the listed components. No other packages, files or CSS.";
+
+const STATIC_IMPORT = /\b(import|export)\s+(?:type\s+)?([^'";]*?)\s*from\s*['"]([^'"]+)['"]/g;
+const BARE_IMPORT = /\bimport\s*['"]([^'"]+)['"]/g;
+
+/** `{ A, B as C, type D }` to ['A', 'B', 'D']: the names asked for, not what they are called locally. */
+const namedImports = (clause: string): string[] => {
+  const braces = /\{([^}]*)\}/.exec(clause)?.[1];
+  if (!braces) return [];
+  return braces
+    .split(',')
+    .map((part) =>
+      part
+        .trim()
+        .replace(/^type\s+/, '')
+        .split(/\s+as\s+/)[0]
+        ?.trim(),
+    )
+    .filter((name): name is string => Boolean(name));
+};
+
+const closeNames = (name: string, names: readonly string[]): string[] => {
+  const lower = name.toLowerCase();
+  return names
+    .filter(
+      (other) =>
+        other.toLowerCase().startsWith(lower.slice(0, 3)) ||
+        lower.startsWith(other.toLowerCase().slice(0, 3)),
+    )
+    .slice(0, 6);
+};
+
+/**
+ * Theme colours that are backgrounds, not text. `bg-secondary` and `border-border` are fine, but `text-secondary`
+ * is the same colour as a panel, so the words vanish into it (seen in testing: a dark green title on a dark
+ * green card). The lookahead keeps real text colours such as `text-muted-foreground` and `text-primary` legal.
+ */
+const SURFACE_AS_TEXT =
+  /(?:^|[\s"'`:])text-(secondary|accent|muted|card|popover|background|border|input|ring)(?![\w-])/;
+
+const scanSurfaceText = (source: string): Issue[] => {
+  const match = SURFACE_AS_TEXT.exec(source);
+  if (!match) return [];
+  const surface = match[1] ?? '';
+  return [
+    {
+      code: 'E_CODE_TEXT_COLOUR',
+      path: 'source',
+      message: `text-${surface} is a background colour, not a text colour, so the text cannot be read. For text use text-foreground, text-muted-foreground, text-primary, text-${surface === 'secondary' || surface === 'accent' ? `${surface}-foreground (only on a bg-${surface} panel)` : 'foreground'} or text-destructive.`,
+    },
+  ];
+};
+
+/** A `data-palette` that names a colour family Tailwind does not have would do nothing, so it is an error. */
+const scanPalette = (source: string): Issue[] => {
+  const written = PALETTE_ATTRIBUTE.exec(source)?.[1];
+  if (written === undefined || paletteOf(source)) return [];
+  return [
+    {
+      code: 'E_CODE_PALETTE',
+      path: 'source',
+      message: `data-palette="${written}" is not valid. Write two colour names separated by a space, the primary then the secondary, from: ${paletteGuide()}.`,
+    },
+  ];
+};
+
+/** Checks every static import against the allowed UI kit, with feedback precise enough to repair from. */
+const scanImports = (source: string): Issue[] => {
+  const issues: Issue[] = [];
+  const seen = new Set<string>();
+  const add = (code: string, message: string) => {
+    if (seen.has(message)) return;
+    seen.add(message);
+    issues.push({ code, path: 'source', message });
+  };
+
+  for (const match of source.matchAll(STATIC_IMPORT)) {
+    const [, keyword, clause = '', path = ''] = match;
+    const target = resolveUiImport(path);
+    if (!target) {
+      add('E_CODE_IMPORT', `Cannot import "${path}". ${ALLOWED_IMPORTS_TEXT}`);
+      continue;
+    }
+    if (target.kind === 'react' || keyword === 'export') continue;
+    const trimmed = clause.trim().replace(/^type\s+/, '');
+    if (trimmed.startsWith('*') || !trimmed.startsWith('{')) {
+      add(
+        'E_CODE_UI_EXPORT',
+        `Import from '${path}' with named imports only, like \`import { Name } from '${path}'\`.`,
+      );
+      continue;
+    }
+    for (const name of namedImports(trimmed)) {
+      if ((target.names as readonly string[]).includes(name)) continue;
+      const close = closeNames(name, target.names);
+      add(
+        'E_CODE_UI_EXPORT',
+        target.kind === 'icons'
+          ? `"${name}" is not an available icon.${close.length ? ` Similar available icons: ${close.join(', ')}.` : ''} Use only the listed icons.`
+          : `"${name}" is not exported by '${path}'. Available there: ${target.names.join(', ')}.`,
+      );
+    }
+  }
+  for (const match of source.matchAll(BARE_IMPORT)) {
+    add(
+      'E_CODE_IMPORT',
+      `Cannot import "${match[1] ?? ''}" for its side effects. ${ALLOWED_IMPORTS_TEXT}`,
+    );
+  }
+  return issues;
+};
 
 export function scanCode(source: string, manifest: CodeManifest | null = null): Issue[] {
   const issues: Issue[] = [];
@@ -125,6 +240,7 @@ export function scanCode(source: string, manifest: CodeManifest | null = null): 
       });
     }
   }
+  issues.push(...scanImports(source), ...scanPalette(source), ...scanSurfaceText(source));
   if (manifest?.storage && !/\btoolStore\s*\.\s*save\s*\(/.test(source)) {
     issues.push({
       code: 'E_CODE_STORE_UNUSED',

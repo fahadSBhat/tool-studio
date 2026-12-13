@@ -8,7 +8,12 @@ import {
   CODE_REPAIR_SYSTEM,
   REPAIR_SYSTEM,
 } from '../../agent.prompts';
-import { STYLE_PRESETS, styleOptions } from '../../agent.styles';
+import {
+  COLOUR_QUESTION_TEXT,
+  STYLE_PRESETS,
+  colourOptions,
+  styleOptions,
+} from '../../agent.styles';
 import { AdkEngine } from '../adk.engine';
 import { fakeModels } from './adk.fake';
 
@@ -38,7 +43,7 @@ describe('ADK plan pipeline', () => {
     ]);
 
     const { outcome, metrics } = await engine.plan(
-      planInput({ prompt: 'loan calculator', answers: [], base: null }),
+      planInput({ prompt: 'loan calculator', answers: [], base: null, codeEnabled: false }),
     );
 
     expect(outcome).toMatchObject({
@@ -64,7 +69,9 @@ describe('ADK plan pipeline', () => {
       },
     ]);
 
-    const { outcome } = await engine.plan(planInput({ prompt: 'loan', answers: [], base: null }));
+    const { outcome } = await engine.plan(
+      planInput({ prompt: 'loan', answers: [], base: null, codeEnabled: false }),
+    );
 
     expect(outcome).toMatchObject({ status: 'questions', questions: [{ id: 'cur' }] });
     expect(seen).toHaveLength(1);
@@ -161,7 +168,7 @@ describe('ADK plan pipeline', () => {
     ]);
 
     const { outcome, metrics } = await engine.plan(
-      planInput({ prompt: 'loan', answers: [], base: null }),
+      planInput({ prompt: 'loan', answers: [], base: null, codeEnabled: false }),
     );
 
     expect(outcome.status).toBe('plan');
@@ -174,7 +181,7 @@ describe('ADK plan pipeline', () => {
     const { engine, seen } = setup(['nope', '{"understood": 5}']);
 
     await expect(
-      engine.plan(planInput({ prompt: 'loan', answers: [], base: null })),
+      engine.plan(planInput({ prompt: 'loan', answers: [], base: null, codeEnabled: false })),
     ).rejects.toBeInstanceOf(AgentJsonError);
     expect(seen).toHaveLength(2);
   });
@@ -187,7 +194,7 @@ describe('ADK plan pipeline', () => {
     ]);
 
     await expect(
-      engine.plan(planInput({ prompt: 'loan', answers: [], base: null })),
+      engine.plan(planInput({ prompt: 'loan', answers: [], base: null, codeEnabled: false })),
     ).rejects.toBeInstanceOf(AgentJsonError);
     expect(seen).toHaveLength(3);
   });
@@ -248,7 +255,7 @@ describe('ADK plan pipeline', () => {
     expect(outcome.status).toBe('plan');
   });
 
-  it('always asks for a visual style when the tool has its own interface', async () => {
+  it('always asks for colours and a visual style when the tool has its own interface', async () => {
     const { engine } = setup([{ understood: 'x', fit: 'code', questions: [] }]);
 
     const { outcome } = await engine.plan(
@@ -257,7 +264,10 @@ describe('ADK plan pipeline', () => {
 
     expect(outcome).toMatchObject({
       status: 'questions',
-      questions: [{ id: 'style', options: styleOptions() }],
+      questions: [
+        { id: 'colours', options: colourOptions() },
+        { id: 'style', options: styleOptions() },
+      ],
     });
   });
 
@@ -266,7 +276,11 @@ describe('ADK plan pipeline', () => {
     const { engine } = setup([{ understood: 'x', fit: 'code', questions: [] }, planReply]);
 
     const { outcome } = await engine.plan(
-      planInput({ prompt: `a timer, ${named} style`, answers: [], base: null }),
+      planInput({
+        prompt: `a timer, ${named} style`,
+        answers: [{ question: COLOUR_QUESTION_TEXT, answer: 'Gold and green' }],
+        base: null,
+      }),
     );
 
     expect(outcome.status).toBe('plan');
@@ -278,7 +292,9 @@ describe('ADK plan pipeline', () => {
       { ...planReply, diagram: 'flowchart TD\n click A call x()', sketch: '[ Amount ]' },
     ]);
 
-    const { outcome } = await engine.plan(planInput({ prompt: 'loan', answers: [], base: null }));
+    const { outcome } = await engine.plan(
+      planInput({ prompt: 'loan', answers: [], base: null, codeEnabled: false }),
+    );
 
     expect(outcome).toMatchObject({ status: 'plan', plan: { diagram: '', sketch: '[ Amount ]' } });
   });
@@ -287,14 +303,14 @@ describe('ADK plan pipeline', () => {
     const { engine } = setup([new Error('quota exceeded')]);
 
     await expect(
-      engine.plan(planInput({ prompt: 'loan', answers: [], base: null })),
+      engine.plan(planInput({ prompt: 'loan', answers: [], base: null, codeEnabled: false })),
     ).rejects.toThrow(/quota exceeded/);
   });
 
   it('sends the same sampling settings as the LangGraph caller', async () => {
     const { engine, seen } = setup([{ understood: 'x', fit: 'unsupported', questions: [] }]);
 
-    await engine.plan(planInput({ prompt: 'loan', answers: [], base: null }));
+    await engine.plan(planInput({ prompt: 'loan', answers: [], base: null, codeEnabled: false }));
 
     expect(seen[0]?.config).toMatchObject({
       temperature: 0.3,

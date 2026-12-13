@@ -92,6 +92,8 @@ describe('engine selection', () => {
     const { service } = makeService({
       langgraph: () => Promise.resolve(queue.shift()),
       adkReplies: replies,
+      // With code tools off a form tool is not asked for colours, so the outcome is a plain plan.
+      settings: { 'tools.codeTierEnabled': false },
     });
 
     const viaLangGraph = await service.plan(planInput, 'langgraph');
