@@ -19,6 +19,7 @@ export const initialStudioState: StudioState = {
   view: 'chat',
   reviewPlan: true,
   engine: 'langgraph',
+  style: null,
   compare: null,
 };
 
@@ -138,6 +139,7 @@ export const studioReducer = (state: StudioState, action: StudioAction): StudioS
         device: state.device,
         reviewPlan: state.reviewPlan,
         engine: state.engine,
+        style: state.style,
       };
     case 'device':
       return { ...state, device: action.device };
@@ -145,6 +147,9 @@ export const studioReducer = (state: StudioState, action: StudioAction): StudioS
       return { ...state, view: action.view };
     case 'reviewPlan':
       return { ...state, reviewPlan: action.value };
+    case 'style':
+      // Allowed at any time, even mid-flow: picking a style when asked is how it gets remembered.
+      return { ...state, style: action.style };
     case 'engine':
       // One flow uses one engine from plan to build, so the choice is locked while a flow runs.
       return state.flow ? state : { ...state, engine: action.engine };

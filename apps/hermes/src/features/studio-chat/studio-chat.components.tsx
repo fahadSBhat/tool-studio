@@ -4,6 +4,13 @@ import { Alert, AlertDescription } from '@studio/iris/components/alert';
 import { Button } from '@studio/iris/components/button';
 import { Checkbox } from '@studio/iris/components/checkbox';
 import { Input } from '@studio/iris/components/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@studio/iris/components/select';
 import { Textarea } from '@studio/iris/components/textarea';
 import { ToggleGroup, ToggleGroupItem } from '@studio/iris/components/toggle-group';
 import { cn } from '@studio/iris/lib/utils';
@@ -18,9 +25,19 @@ import {
 } from '@studio/nike';
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
 
+import { STYLE_NAMES } from '@/features/studio/studio.constants';
 import { SUGGESTIONS } from '@/features/studio/studio.suggestions';
 import { ENGINE_LABELS, formatMetrics } from '@/features/studio/studio.utility';
-import type { Answer, Engine, Plan, Question, RunMetrics, Tier, Version } from '@/types/studio';
+import type {
+  Answer,
+  Engine,
+  Plan,
+  Question,
+  RunMetrics,
+  StyleName,
+  Tier,
+  Version,
+} from '@/types/studio';
 
 import { CHAT_TEXT, COMPOSER_MAX_LENGTH } from './studio-chat.constants';
 import { PlanDiagram } from './studio-chat.diagram';
@@ -454,6 +471,45 @@ export const ChatHero = ({ onPick }: { onPick: (text: string) => void }) => (
   </div>
 );
 
+const ASK = 'ask';
+
+/**
+ * The visual style for new custom tools. Pick one and the planner stops asking; "Ask me" goes back to being
+ * asked. Choosing a style when the planner asks has the same effect.
+ */
+export const StylePicker = ({
+  style,
+  onStyle,
+  disabled,
+}: {
+  style: StyleName | null;
+  onStyle: (style: StyleName | null) => void;
+  disabled?: boolean;
+}) => (
+  <Select
+    value={style ?? ASK}
+    onValueChange={(value) => onStyle(value === ASK ? null : (value as StyleName))}
+    disabled={disabled}
+  >
+    <SelectTrigger
+      size="sm"
+      aria-label={CHAT_TEXT.styleLabel}
+      title={CHAT_TEXT.styleHint}
+      className="h-7 gap-1 rounded-md px-2 text-xs"
+    >
+      <SelectValue>{`${CHAT_TEXT.styleLabel}: ${style ?? CHAT_TEXT.styleAsk}`}</SelectValue>
+    </SelectTrigger>
+    <SelectContent align="end">
+      <SelectItem value={ASK}>{CHAT_TEXT.styleAsk}</SelectItem>
+      {STYLE_NAMES.map((name) => (
+        <SelectItem key={name} value={name}>
+          {name}
+        </SelectItem>
+      ))}
+    </SelectContent>
+  </Select>
+);
+
 export const Composer = ({
   value,
   onChange,
@@ -467,6 +523,8 @@ export const Composer = ({
   onReviewPlan,
   engine,
   onEngine,
+  style,
+  onStyle,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -481,6 +539,8 @@ export const Composer = ({
   onReviewPlan: (value: boolean) => void;
   engine: Engine;
   onEngine: (engine: Engine) => void;
+  style: StyleName | null;
+  onStyle: (style: StyleName | null) => void;
 }) => {
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     const send = event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing;
@@ -502,7 +562,8 @@ export const Composer = ({
             )}
             {modeLabel}
           </span>
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            <StylePicker style={style} onStyle={onStyle} disabled={disabled} />
             <ToggleGroup
               type="single"
               value={engine}

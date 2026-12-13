@@ -9,19 +9,23 @@ import {
   toolWithVersionSchema,
 } from '@/schemas/tool';
 import { http } from '@/services/http';
-import type { Answer, Engine, Plan, Tier } from '@/types/studio';
+import type { Answer, Engine, Plan, StyleName, Tier } from '@/types/studio';
 
 import { API_ENDPOINTS } from './studio.constants';
+
+/** The remembered style, sent only when there is one so the planner can skip the question. */
+const withStyle = (style: StyleName | null) => (style ? { style } : {});
 
 export const planTool = (
   prompt: string,
   answers: Answer[],
   toolId: string | null,
   engine: Engine,
+  style: StyleName | null,
 ) =>
   http.post({
     url: `${API_ENDPOINTS.TOOLS}/plan`,
-    data: { prompt, answers, engine, ...(toolId ? { toolId } : {}) },
+    data: { prompt, answers, engine, ...withStyle(style), ...(toolId ? { toolId } : {}) },
     responseSchema: planOutcomeSchema,
   });
 
@@ -31,10 +35,11 @@ export const createTool = (
   plan: Plan | undefined,
   tier: Tier,
   engine: Engine,
+  style: StyleName | null,
 ) =>
   http.post({
     url: API_ENDPOINTS.TOOLS,
-    data: { prompt, answers, plan, tier, engine },
+    data: { prompt, answers, plan, tier, engine, ...withStyle(style) },
     responseSchema: toolWithVersionSchema,
   });
 
@@ -45,10 +50,11 @@ export const refineTool = (
   plan: Plan | undefined,
   tier: Tier,
   engine: Engine,
+  style: StyleName | null,
 ) =>
   http.post({
     url: `${API_ENDPOINTS.TOOLS}/${toolId}/refine`,
-    data: { prompt, answers, plan, tier, engine },
+    data: { prompt, answers, plan, tier, engine, ...withStyle(style) },
     responseSchema: toolWithVersionSchema,
   });
 
@@ -58,10 +64,11 @@ export const compareTool = (
   answers: Answer[],
   plan: Plan | undefined,
   tier: Tier,
+  style: StyleName | null,
 ) =>
   http.post({
     url: `${API_ENDPOINTS.TOOLS}/compare`,
-    data: { prompt, answers, plan, tier },
+    data: { prompt, answers, plan, tier, ...withStyle(style) },
     responseSchema: compareResponseSchema,
   });
 
@@ -72,10 +79,11 @@ export const compareRefine = (
   answers: Answer[],
   plan: Plan | undefined,
   tier: Tier,
+  style: StyleName | null,
 ) =>
   http.post({
     url: `${API_ENDPOINTS.TOOLS}/${toolId}/compare`,
-    data: { prompt, answers, plan, tier },
+    data: { prompt, answers, plan, tier, ...withStyle(style) },
     responseSchema: compareResponseSchema,
   });
 

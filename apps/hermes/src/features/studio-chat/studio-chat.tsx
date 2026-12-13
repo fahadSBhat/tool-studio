@@ -7,7 +7,7 @@ import { CloseIcon } from '@studio/nike';
 import { useEffect, useRef, useState } from 'react';
 
 import { BUILD_STEPS, PLAN_STEPS, STEP_SECONDS } from '@/features/studio/studio.constants';
-import type { Answer, StudioAction, StudioState } from '@/types/studio';
+import type { Answer, StudioAction, StudioState, StyleName } from '@/types/studio';
 
 import {
   ChatHero,
@@ -29,12 +29,14 @@ export const StudioChat = ({
   dispatch,
   onAnswer,
   onRestore,
+  onStyle,
   active,
 }: {
   state: StudioState;
   dispatch: (action: StudioAction) => void;
   onAnswer: (answers: Answer[]) => void;
   onRestore: (number: number) => void;
+  onStyle: (style: StyleName | null) => void;
   active: boolean;
 }) => {
   const [text, setText] = useState('');
@@ -183,6 +185,8 @@ export const StudioChat = ({
         onReviewPlan={(value) => dispatch({ type: 'reviewPlan', value })}
         engine={state.engine}
         onEngine={(engine) => dispatch({ type: 'engine', engine })}
+        style={state.style}
+        onStyle={onStyle}
       />
     </section>
   );

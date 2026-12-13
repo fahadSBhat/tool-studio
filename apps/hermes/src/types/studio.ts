@@ -36,6 +36,9 @@ export type Tier = 'SPEC' | 'CODE';
 /** Which framework runs the planner and builder. */
 export type Engine = 'langgraph' | 'adk';
 
+/** The visual styles for custom tools. The API knows the same names. */
+export type StyleName = 'Modern' | 'Minimal' | 'Creative' | 'Professional' | 'Friendly';
+
 /** What one planner or builder run cost, as the server measured it. */
 export type RunMetrics = {
   engine: Engine;
@@ -96,6 +99,8 @@ export type StudioState = {
   view: StudioView;
   reviewPlan: boolean;
   engine: Engine;
+  /** The style the user chose once. With one, the planner never asks again. */
+  style: StyleName | null;
   /** Set while the preview shows the two engines' results of one request. */
   compare: Comparison | null;
 };
@@ -126,4 +131,5 @@ export type StudioAction =
   | { type: 'device'; device: Device }
   | { type: 'view'; view: StudioView }
   | { type: 'reviewPlan'; value: boolean }
-  | { type: 'engine'; engine: Engine };
+  | { type: 'engine'; engine: Engine }
+  | { type: 'style'; style: StyleName | null };

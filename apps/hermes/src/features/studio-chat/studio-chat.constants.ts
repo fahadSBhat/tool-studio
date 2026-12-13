@@ -38,6 +38,10 @@ export const CHAT_TEXT = {
   refine: 'Refine',
   working: 'Working...',
   reviewPlan: 'Review plan',
+  styleLabel: 'Style',
+  styleAsk: 'Ask me',
+  styleHint:
+    'The look of new custom tools. Pick one and the planner stops asking; choose Ask me to be asked again',
   engineLabel: 'Engine',
   engineLocked: 'The engine is locked while a request is running',
   promptLabel: 'Describe your tool',

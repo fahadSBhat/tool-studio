@@ -2,7 +2,7 @@
 
 import { useEffect, useReducer } from 'react';
 
-import type { Answer } from '@/types/studio';
+import type { Answer, StyleName } from '@/types/studio';
 
 import {
   compareRefine,
@@ -13,14 +13,21 @@ import {
   restoreVersion,
 } from './studio.services';
 import { initialStudioState, studioReducer } from './studio.state';
-import { comparisonFromApi, errorText, versionFromApi } from './studio.utility';
+import {
+  comparisonFromApi,
+  errorText,
+  readStoredStyle,
+  styleFromAnswers,
+  versionFromApi,
+  writeStoredStyle,
+} from './studio.utility';
 
 export const useStudioFlow = () => {
   const [state, dispatch] = useReducer(studioReducer, initialStudioState);
   const stage = state.flow?.stage;
   const prompt = state.flow?.prompt;
   const answers = state.flow?.answers;
-  const { reviewPlan, engine } = state;
+  const { reviewPlan, engine, style } = state;
   const flowTier = state.flow?.tier;
 
   useEffect(() => {
@@ -33,7 +40,7 @@ export const useStudioFlow = () => {
   useEffect(() => {
     if (stage !== 'planning' || !prompt) return;
     let cancelled = false;
-    planTool(prompt, answers ?? [], toolId, engine)
+    planTool(prompt, answers ?? [], toolId, engine, style)
       .then((outcome) => {
         if (cancelled) return;
         if (outcome.status === 'questions')
@@ -55,7 +62,7 @@ export const useStudioFlow = () => {
     return () => {
       cancelled = true;
     };
-  }, [stage, prompt, answers, toolId, engine]);
+  }, [stage, prompt, answers, toolId, engine, style]);
   useEffect(() => {
     // Custom code always needs an explicit yes, even when plan review is switched off.
     if (stage !== 'review' || reviewPlan || flowTier === 'CODE') return;
@@ -72,16 +79,16 @@ export const useStudioFlow = () => {
     const run = compare
       ? // Both engines build from this one approved plan, so the results are comparable.
         (toolId
-          ? compareRefine(toolId, prompt, given, plan, tier)
-          : compareTool(prompt, given, plan, tier)
+          ? compareRefine(toolId, prompt, given, plan, tier, style)
+          : compareTool(prompt, given, plan, tier, style)
         ).then((result) => {
           if (cancelled) return;
           const { versions, failed } = comparisonFromApi(result);
           dispatch({ type: 'compared', toolId: result.tool.id, versions, failed });
         })
       : (toolId
-          ? refineTool(toolId, prompt, given, plan, tier, engine)
-          : createTool(prompt, given, plan, tier, engine)
+          ? refineTool(toolId, prompt, given, plan, tier, engine, style)
+          : createTool(prompt, given, plan, tier, engine, style)
         ).then((result) => {
           if (cancelled) return;
           dispatch({ type: 'built', version: versionFromApi(result), toolId: result.tool.id });
@@ -93,9 +100,26 @@ export const useStudioFlow = () => {
     return () => {
       cancelled = true;
     };
-  }, [stage, prompt, answers, plan, tier, toolId, engine, compare]);
+  }, [stage, prompt, answers, plan, tier, toolId, engine, style, compare]);
 
-  const answer = (entries: Answer[]) => dispatch({ type: 'answered', answers: entries });
+  // The style is chosen once and remembered in this browser, so it is read back after the page loads.
+  useEffect(() => {
+    const saved = readStoredStyle();
+    if (saved) dispatch({ type: 'style', style: saved });
+  }, []);
+
+  /** Sets the style and remembers it for next time. Null goes back to being asked. */
+  const chooseStyle = (next: StyleName | null) => {
+    writeStoredStyle(next);
+    dispatch({ type: 'style', style: next });
+  };
+
+  const answer = (entries: Answer[]) => {
+    // Answering the planner's style question is how the style gets chosen: remember it, never ask again.
+    const picked = styleFromAnswers(entries);
+    if (picked) chooseStyle(picked);
+    dispatch({ type: 'answered', answers: entries });
+  };
 
   const restore = (number: number) => {
     if (!toolId) return;
@@ -116,5 +140,5 @@ export const useStudioFlow = () => {
     else restore(number);
   };
 
-  return { state, dispatch, answer, restore, keep };
+  return { state, dispatch, answer, restore, keep, chooseStyle };
 };

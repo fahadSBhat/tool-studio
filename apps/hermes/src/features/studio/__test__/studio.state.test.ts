@@ -140,6 +140,35 @@ describe('versions', () => {
   });
 });
 
+describe('remembered style', () => {
+  it('starts with no style, so the planner asks the first time', () => {
+    expect(initialStudioState.style).toBeNull();
+  });
+
+  it('sets the style, and clears it again to be asked once more', () => {
+    const chosen = studioReducer(initialStudioState, { type: 'style', style: 'Creative' });
+
+    expect(chosen.style).toBe('Creative');
+    expect(studioReducer(chosen, { type: 'style', style: null }).style).toBeNull();
+  });
+
+  it('can be set while a request is running, which is how answering the planner remembers it', () => {
+    const running = studioReducer(initialStudioState, { type: 'submit', prompt: 'a timer' });
+
+    const state = studioReducer(running, { type: 'style', style: 'Minimal' });
+
+    expect(state.style).toBe('Minimal');
+    expect(state.flow).toEqual(running.flow);
+  });
+
+  it('keeps the style when starting a new app', () => {
+    const state = studioReducer({ ...withVersions(2), style: 'Friendly' }, { type: 'reset' });
+
+    expect(state.style).toBe('Friendly');
+    expect(state.versions).toEqual([]);
+  });
+});
+
 describe('comparing the two engines', () => {
   const built = (number: number, engine: 'langgraph' | 'adk'): Version => ({
     ...version(number, 'a loan calculator'),
