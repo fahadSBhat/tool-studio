@@ -47,6 +47,22 @@ export const toolWithVersionSchema = z.object({
   metrics: runMetricsSchema.optional(),
 });
 
+/** One engine's part of a comparison: the version it saved, or why it could not build. */
+export const comparisonResultSchema = z.object({
+  engine: z.enum(['langgraph', 'adk']),
+  version: toolVersionSchema.nullish(),
+  metrics: runMetricsSchema.nullish(),
+  error: z.string().optional(),
+});
+
+/** Comparing builds the same request with both engines and saves each result as a version. */
+export const compareResponseSchema = z.object({
+  tool: toolSchema,
+  results: z.array(comparisonResultSchema),
+});
+
+export type CompareResponse = z.output<typeof compareResponseSchema>;
+
 export const toolRecordSchema = z.object({
   id: z.string(),
   authorName: z.string(),

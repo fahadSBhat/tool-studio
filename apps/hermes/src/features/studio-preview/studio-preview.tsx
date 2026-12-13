@@ -5,21 +5,36 @@ import { useEffect, useState } from 'react';
 
 import { ToolRenderer } from '@/features/tool-renderer';
 import { ToolSandbox } from '@/features/tool-sandbox';
-import type { Device, FlowStage, Version } from '@/types/studio';
+import type { CompareView, Comparison, Device, FlowStage, Version } from '@/types/studio';
 
 import { BrowserChrome, PreviewEmpty, PreviewLoading } from './studio-preview.components';
+import { ComparePreview } from './studio-preview.compare';
 import { DEVICE_WIDTH_CLASS, PREVIEW_TEXT, RELOAD_MS } from './studio-preview.constants';
 
 export const StudioPreview = ({
   device,
   active,
   version,
+  versions,
+  onSelectVersion,
+  compare,
+  onCompareView,
+  onKeep,
+  onCloseCompare,
   toolId,
   stage,
 }: {
   device: Device;
   active: boolean;
   version?: Version;
+  /** Every version of the tool, so the version badge can list them. */
+  versions?: Version[];
+  onSelectVersion?: (number: number) => void;
+  /** Set while two engines' results of one request are shown together. */
+  compare?: Comparison | null;
+  onCompareView?: (view: CompareView) => void;
+  onKeep?: (number: number) => void;
+  onCloseCompare?: () => void;
   toolId: string | null;
   stage?: FlowStage;
 }) => {
@@ -52,34 +67,50 @@ export const StudioPreview = ({
             DEVICE_WIDTH_CLASS[device],
           )}
         >
-          <BrowserChrome
-            address={
-              version
-                ? `tool-${version.number}.preview/v${version.number}`
-                : PREVIEW_TEXT.idleAddress
-            }
-            badge={version ? `v${version.number}` : undefined}
-            onReload={() => setReloading(Boolean(version))}
-          />
-          <div className="relative min-h-0 flex-1">
-            {version?.kind === 'SPEC' ? (
-              <ToolRenderer key={version.number} spec={version.spec} toolId={toolId} />
-            ) : version ? (
-              <ToolSandbox
-                key={version.number}
-                compiled={version.compiled}
-                toolId={toolId}
-                title={version.plan.title}
+          {compare && versions && onCompareView && onKeep && onCloseCompare ? (
+            <ComparePreview
+              compare={compare}
+              versions={versions}
+              toolId={toolId}
+              onView={onCompareView}
+              onKeep={onKeep}
+              onClose={onCloseCompare}
+            />
+          ) : (
+            <>
+              <BrowserChrome
+                address={
+                  version
+                    ? `tool-${version.number}.preview/v${version.number}`
+                    : PREVIEW_TEXT.idleAddress
+                }
+                badge={version ? `v${version.number}` : undefined}
+                versions={versions}
+                current={version?.number}
+                onSelectVersion={onSelectVersion}
+                onReload={() => setReloading(Boolean(version))}
               />
-            ) : (
-              <PreviewEmpty />
-            )}
-            {loading ? (
-              <PreviewLoading
-                label={`${building ? PREVIEW_TEXT.building : PREVIEW_TEXT.reloading}...`}
-              />
-            ) : null}
-          </div>
+              <div className="relative min-h-0 flex-1">
+                {version?.kind === 'SPEC' ? (
+                  <ToolRenderer key={version.number} spec={version.spec} toolId={toolId} />
+                ) : version ? (
+                  <ToolSandbox
+                    key={version.number}
+                    compiled={version.compiled}
+                    toolId={toolId}
+                    title={version.plan.title}
+                  />
+                ) : (
+                  <PreviewEmpty />
+                )}
+                {loading ? (
+                  <PreviewLoading
+                    label={`${building ? PREVIEW_TEXT.building : PREVIEW_TEXT.reloading}...`}
+                  />
+                ) : null}
+              </div>
+            </>
+          )}
         </div>
       </div>
     </main>

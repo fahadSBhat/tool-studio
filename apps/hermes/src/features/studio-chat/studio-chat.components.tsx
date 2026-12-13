@@ -320,12 +320,15 @@ export const PlanCard = ({
   plan,
   tier,
   metrics,
+  compare,
   onBuild,
   onCancel,
 }: {
   plan: Plan;
   tier?: Tier;
   metrics?: RunMetrics;
+  /** Building will use both engines, so the button says so. */
+  compare?: boolean;
   onBuild: () => void;
   onCancel: () => void;
 }) => (
@@ -343,7 +346,7 @@ export const PlanCard = ({
     ) : null}
     <div className="mt-4 flex flex-wrap items-center gap-2">
       <Button size="sm" onClick={onBuild}>
-        {CHAT_TEXT.build}
+        {compare ? CHAT_TEXT.buildBoth : CHAT_TEXT.build}
       </Button>
       <Button size="sm" variant="ghost" onClick={onCancel}>
         {CHAT_TEXT.cancel}
@@ -455,6 +458,7 @@ export const Composer = ({
   value,
   onChange,
   onSubmit,
+  onSubmitBoth,
   disabled,
   busy,
   refining,
@@ -467,6 +471,8 @@ export const Composer = ({
   value: string;
   onChange: (value: string) => void;
   onSubmit: () => void;
+  /** Build the same request with both engines and compare the results. */
+  onSubmitBoth: () => void;
   disabled: boolean;
   busy: boolean;
   refining: boolean;
@@ -541,10 +547,21 @@ export const Composer = ({
             <kbd className="bg-foreground/5 rounded px-1">Enter</kbd> to send ·{' '}
             <kbd className="bg-foreground/5 rounded px-1">Shift+Enter</kbd> new line
           </span>
-          <Button size="sm" disabled={disabled || !value.trim()} onClick={onSubmit}>
-            {busy ? <SpinnerIcon className="animate-spin" /> : <SendIcon />}
-            {label}
-          </Button>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={disabled || !value.trim()}
+              title={CHAT_TEXT.bothHint}
+              onClick={onSubmitBoth}
+            >
+              {refining ? CHAT_TEXT.refineBoth : CHAT_TEXT.generateBoth}
+            </Button>
+            <Button size="sm" disabled={disabled || !value.trim()} onClick={onSubmit}>
+              {busy ? <SpinnerIcon className="animate-spin" /> : <SendIcon />}
+              {label}
+            </Button>
+          </div>
         </div>
       </div>
       <p className="text-muted-foreground mt-2 px-1 text-xs leading-snug">{CHAT_TEXT.privacy}</p>

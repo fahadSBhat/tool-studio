@@ -58,8 +58,21 @@ type VersionBase = {
 export type Version =
   | (VersionBase & { kind: 'SPEC'; spec: ToolSpec })
   | (VersionBase & { kind: 'CODE'; compiled: string; manifest: CodeManifest });
+/** How a comparison of the two engines is shown: one engine's result, or both next to each other. */
+export type CompareView = Engine | 'both';
+
+/** Two engines built the same request. `versions` maps each engine to the version it produced. */
+export type Comparison = {
+  versions: Partial<Record<Engine, number>>;
+  /** An engine that could not build it, with the reason to show. */
+  failed: Partial<Record<Engine, string>>;
+  view: CompareView;
+};
+
 export type Flow = {
   prompt: string;
+  /** Build with both engines and compare, instead of building with the selected one. */
+  compare?: boolean;
   stage: FlowStage;
   answers: Answer[];
   questions: Question[];
@@ -83,16 +96,27 @@ export type StudioState = {
   view: StudioView;
   reviewPlan: boolean;
   engine: Engine;
+  /** Set while the preview shows the two engines' results of one request. */
+  compare: Comparison | null;
 };
 
 export type StudioAction =
-  | { type: 'submit'; prompt: string }
+  | { type: 'submit'; prompt: string; compare?: boolean }
   | { type: 'tick' }
   | { type: 'asked'; questions: Question[] }
   | { type: 'answered'; answers: Answer[] }
   | { type: 'planned'; plan: Plan; tier: Tier; metrics?: RunMetrics }
   | { type: 'approved' }
   | { type: 'built'; version: Version; toolId: string }
+  | {
+      type: 'compared';
+      toolId: string;
+      /** The versions the engines produced, in the order they were saved. */
+      versions: Version[];
+      failed: Partial<Record<Engine, string>>;
+    }
+  | { type: 'compareView'; view: CompareView }
+  | { type: 'closeCompare' }
   | { type: 'failed'; message: string }
   | { type: 'dismissError' }
   | { type: 'replied'; message: string }

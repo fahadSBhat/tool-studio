@@ -1,6 +1,6 @@
 import type { CodeManifest, ToolSpec } from '@studio/daedalus';
 
-import type { ToolWithVersion } from '@/schemas/tool';
+import type { CompareResponse, ToolWithVersion } from '@/schemas/tool';
 import type { Engine, Plan, RunMetrics, Version } from '@/types/studio';
 
 /** The plan card is a readable summary of the real spec the server saved. */
@@ -51,6 +51,33 @@ export const versionFromApi = ({ version, metrics }: ToolWithVersion): Version =
     createdAt: version.createdAt,
     metrics,
   };
+};
+
+/**
+ * Turns a comparison answer into what the studio keeps: the versions each engine saved, in the order
+ * they were saved, and the reason for any engine that could not build it.
+ */
+export const comparisonFromApi = ({
+  tool,
+  results,
+}: CompareResponse): { versions: Version[]; failed: Partial<Record<Engine, string>> } => {
+  const versions: Version[] = [];
+  const failed: Partial<Record<Engine, string>> = {};
+  for (const result of results) {
+    if (result.version) {
+      versions.push(
+        versionFromApi({
+          tool,
+          version: result.version,
+          // A saved version always knows which engine built it, even if the cost was not sent.
+          metrics: result.metrics ?? undefined,
+        }),
+      );
+    } else {
+      failed[result.engine] = result.error ?? 'It could not be built.';
+    }
+  }
+  return { versions, failed };
 };
 
 export const ENGINE_LABELS: Record<Engine, string> = {

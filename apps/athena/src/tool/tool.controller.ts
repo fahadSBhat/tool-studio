@@ -19,6 +19,7 @@ import type { PaginationQuery } from '../utilities/schemas';
 import {
   createRecordSchema,
   buildToolSchema,
+  compareToolSchema,
   planToolSchema,
   listRecordsQuerySchema,
   recordParamsSchema,
@@ -28,6 +29,7 @@ import {
 import type {
   CreateRecordDto,
   BuildToolDto,
+  CompareToolDto,
   PlanToolDto,
   ListRecordsQuery,
   RecordParams,
@@ -47,6 +49,15 @@ export class ToolController {
     @Body(new ZodValidationPipe(planToolSchema)) body: PlanToolDto,
   ) {
     return this.toolService.plan(request.user, body);
+  }
+
+  /** Builds a new tool with both engines from the same plan and saves each result as a version. */
+  @Post('compare')
+  compare(
+    @Req() request: FastifyRequest,
+    @Body(new ZodValidationPipe(compareToolSchema)) body: CompareToolDto,
+  ) {
+    return this.toolService.compareCreate(request.user, body);
   }
 
   @Post()
@@ -102,6 +113,16 @@ export class ToolController {
     @Body(new ZodValidationPipe(buildToolSchema)) body: BuildToolDto,
   ) {
     return this.toolService.refine(request.user, id, body);
+  }
+
+  /** The same comparison for a change: both engines start from the tool's latest version. */
+  @Post(':id/compare')
+  compareRefine(
+    @Req() request: FastifyRequest,
+    @Param('id', new ZodValidationPipe(uuidSchema)) id: string,
+    @Body(new ZodValidationPipe(compareToolSchema)) body: CompareToolDto,
+  ) {
+    return this.toolService.compareRefine(request.user, id, body);
   }
 
   @Get(':id/versions')
