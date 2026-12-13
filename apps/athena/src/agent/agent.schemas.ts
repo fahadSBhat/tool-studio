@@ -28,6 +28,25 @@ export const intakeSchema = z.object({
 });
 export type Intake = z.output<typeof intakeSchema>;
 
+const DIAGRAM_START = /^(flowchart|graph)\s+(TD|TB|LR|RL|BT)\b/;
+// Directives, click handlers, HTML, scripts and links have no place in a plan diagram.
+const DIAGRAM_FORBIDDEN =
+  /%%|<|javascript:|https?:|^\s*(click|call|style|classDef|class|linkStyle|href|callback)\b/im;
+const MAX_DIAGRAM_LINES = 24;
+
+/** Keeps a model-written Mermaid flowchart only when it is plain; otherwise returns an empty string. */
+export const cleanDiagram = (source: string): string => {
+  const text = source
+    .replace(/^```(?:mermaid)?\s*/i, '')
+    .replace(/```\s*$/, '')
+    .trim();
+  const lines = text.split('\n');
+  if (!text || lines.length > MAX_DIAGRAM_LINES) return '';
+  if (!DIAGRAM_START.test(lines[0]!.trim())) return '';
+  if (DIAGRAM_FORBIDDEN.test(text)) return '';
+  return text;
+};
+
 /** Shown on the plan card. Mirrors the web app's `Plan` type. */
 export const planSchema = z.object({
   title: z.string().min(1).max(120),
@@ -37,6 +56,8 @@ export const planSchema = z.object({
   layout: z.string().max(240).default('Form with a result panel'),
   // A small plain-text wireframe of the screen, plus a one-line flow. Shown in a monospace block.
   sketch: z.string().max(1200).default(''),
+  // Mermaid flowchart source for the flow of the tool. Anything unsafe or not a flowchart becomes empty.
+  diagram: z.string().max(1500).default('').transform(cleanDiagram),
   assumptions: z.array(z.string().max(200)).max(6).default([]),
   outOfScope: z.array(z.string().max(200)).max(6).default([]),
 });

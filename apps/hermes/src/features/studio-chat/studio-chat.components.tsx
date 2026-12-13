@@ -21,6 +21,7 @@ import { SUGGESTIONS } from '@/features/studio/studio.suggestions';
 import type { Answer, Plan, Question, Tier, Version } from '@/types/studio';
 
 import { CHAT_TEXT, COMPOSER_MAX_LENGTH } from './studio-chat.constants';
+import { PlanDiagram } from './studio-chat.diagram';
 import { splitOption } from './studio-chat.utility';
 
 type AgentKind = 'planner' | 'executor';
@@ -213,6 +214,11 @@ export const PlanBody = ({ plan }: { plan: Plan }) => (
         </pre>
       ) : null}
     </Section>
+    {plan.diagram?.trim() ? (
+      <Section title={CHAT_TEXT.flow}>
+        <PlanDiagram key={plan.diagram} source={plan.diagram} />
+      </Section>
+    ) : null}
     {plan.assumptions.length ? (
       <div className="border-warning/25 bg-warning/10 mt-3 rounded-lg border p-2.5">
         <div className="text-warning mb-1 text-xs font-medium tracking-wider uppercase">

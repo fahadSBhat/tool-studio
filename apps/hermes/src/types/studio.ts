@@ -25,6 +25,8 @@ export type Plan = {
   layout: string;
   /** Plain-text wireframe and flow line from the planner; empty when there is none. */
   sketch?: string;
+  /** Mermaid flowchart source of the tool's flow, already checked by the server; empty when there is none. */
+  diagram?: string;
   assumptions: string[];
   outOfScope: string[];
 };
