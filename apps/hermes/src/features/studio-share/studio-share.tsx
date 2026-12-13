@@ -12,17 +12,20 @@ import {
 import { Input } from '@studio/iris/components/input';
 import { toast } from '@studio/iris/components/toast';
 import { ToggleGroup, ToggleGroupItem } from '@studio/iris/components/toggle-group';
-import { CheckIcon, CopyIcon, LinkIcon } from '@studio/nike';
+import { CheckIcon, CopyIcon, LinkIcon, SpinnerIcon } from '@studio/nike';
 import { useState } from 'react';
 
 import { getEnvs } from '@/config';
 
 import {
+  COPIED_MS,
   EXPIRY_OPTIONS,
   MAX_EXPIRY_MINUTES,
+  MIN_COPY_MS,
   SHARE_TEXT,
   TOKEN_LENGTH,
 } from './studio-share.constants';
+import { copyText } from './studio-share.utility';
 
 const randomToken = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(TOKEN_LENGTH)), (byte) =>
@@ -41,7 +44,7 @@ export const StudioShare = ({
   const [expiry, setExpiry] = useState('never');
   const [custom, setCustom] = useState('');
   const [link, setLink] = useState<string>();
-  const [copied, setCopied] = useState(false);
+  const [copyState, setCopyState] = useState<'idle' | 'copying' | 'copied'>('idle');
   const customMinutes = Number(custom);
   const invalidCustom =
     expiry === 'custom' && !(customMinutes >= 1 && customMinutes <= MAX_EXPIRY_MINUTES);
@@ -49,11 +52,21 @@ export const StudioShare = ({
   const create = () => setLink(`${getEnvs().host}/s/${randomToken()}`);
 
   const copy = async () => {
-    if (!link) return;
-    await navigator.clipboard.writeText(link);
-    setCopied(true);
-    toast.success(SHARE_TEXT.copied);
-    setTimeout(() => setCopied(false), 1500);
+    if (!link || copyState === 'copying') return;
+    setCopyState('copying');
+    // Hold the loading state long enough to be seen, even when the copy is instant.
+    const [ok] = await Promise.all([
+      copyText(link),
+      new Promise((resolve) => setTimeout(resolve, MIN_COPY_MS)),
+    ]);
+    if (ok) {
+      setCopyState('copied');
+      toast.success(SHARE_TEXT.copied);
+    } else {
+      setCopyState('idle');
+      toast.error(SHARE_TEXT.copyFailed);
+    }
+    if (ok) setTimeout(() => setCopyState('idle'), COPIED_MS);
   };
 
   return (
@@ -115,9 +128,25 @@ export const StudioShare = ({
                 aria-label={SHARE_TEXT.linkLabel}
                 className="min-w-0 flex-1"
               />
-              <Button variant="secondary" onClick={copy} className="w-24">
-                {copied ? <CheckIcon /> : <CopyIcon />}
-                {copied ? SHARE_TEXT.copied : SHARE_TEXT.copy}
+              <Button
+                variant="secondary"
+                onClick={copy}
+                disabled={copyState === 'copying'}
+                aria-busy={copyState === 'copying'}
+                className="w-28"
+              >
+                {copyState === 'copying' ? (
+                  <SpinnerIcon className="animate-spin" />
+                ) : copyState === 'copied' ? (
+                  <CheckIcon />
+                ) : (
+                  <CopyIcon />
+                )}
+                {copyState === 'copying'
+                  ? SHARE_TEXT.copying
+                  : copyState === 'copied'
+                    ? SHARE_TEXT.copied
+                    : SHARE_TEXT.copy}
               </Button>
             </div>
             <p className="text-warning mt-2 text-xs">{SHARE_TEXT.demoNote}</p>

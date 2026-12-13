@@ -1,5 +1,6 @@
 'use client';
 
+import { Alert, AlertDescription } from '@studio/iris/components/alert';
 import { Button } from '@studio/iris/components/button';
 import { Checkbox } from '@studio/iris/components/checkbox';
 import { Input } from '@studio/iris/components/input';
@@ -17,9 +18,11 @@ import {
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
 
 import { SUGGESTIONS } from '@/features/studio/studio.suggestions';
-import type { Answer, Plan, Question, Version } from '@/types/studio';
+import type { Answer, Plan, Question, Tier, Version } from '@/types/studio';
 
 import { CHAT_TEXT, COMPOSER_MAX_LENGTH } from './studio-chat.constants';
+import { PlanDiagram } from './studio-chat.diagram';
+import { splitOption } from './studio-chat.utility';
 
 type AgentKind = 'planner' | 'executor';
 
@@ -202,7 +205,20 @@ export const PlanBody = ({ plan }: { plan: Plan }) => (
     ) : null}
     <Section title={CHAT_TEXT.layout}>
       <p className="text-muted-foreground text-sm">{plan.layout}</p>
+      {plan.sketch?.trim() ? (
+        <pre
+          aria-label={CHAT_TEXT.sketchLabel}
+          className="bg-background/40 text-foreground mt-2 max-w-full overflow-x-auto rounded-lg border p-3 font-mono text-xs leading-snug"
+        >
+          {plan.sketch.trim()}
+        </pre>
+      ) : null}
     </Section>
+    {plan.diagram?.trim() ? (
+      <Section title={CHAT_TEXT.flow}>
+        <PlanDiagram key={plan.diagram} source={plan.diagram} />
+      </Section>
+    ) : null}
     {plan.assumptions.length ? (
       <div className="border-warning/25 bg-warning/10 mt-3 rounded-lg border p-2.5">
         <div className="text-warning mb-1 text-xs font-medium tracking-wider uppercase">
@@ -241,19 +257,29 @@ export const QuestionsCard = ({
         <div key={entry.id} className="mt-3">
           <div className="text-sm font-medium">{entry.question}</div>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            {entry.options.map((option) => (
-              <Button
-                key={option}
-                type="button"
-                size="sm"
-                variant={draft[entry.id] === option ? 'secondary' : 'outline'}
-                aria-pressed={draft[entry.id] === option}
-                onClick={() => setDraft((current) => ({ ...current, [entry.id]: option }))}
-                className="rounded-full"
-              >
-                {option}
-              </Button>
-            ))}
+            {entry.options.map((option) => {
+              const [name, description] = splitOption(option);
+              return (
+                <Button
+                  key={option}
+                  type="button"
+                  size="sm"
+                  variant={draft[entry.id] === option ? 'secondary' : 'outline'}
+                  aria-pressed={draft[entry.id] === option}
+                  onClick={() => setDraft((current) => ({ ...current, [entry.id]: option }))}
+                  className={
+                    description
+                      ? 'h-auto flex-col items-start gap-0.5 rounded-lg px-3 py-2 text-left whitespace-normal'
+                      : 'rounded-full'
+                  }
+                >
+                  <span>{name}</span>
+                  {description ? (
+                    <span className="text-muted-foreground text-xs font-normal">{description}</span>
+                  ) : null}
+                </Button>
+              );
+            })}
           </div>
           <Input
             aria-label={entry.question}
@@ -284,10 +310,12 @@ export const QuestionsCard = ({
 
 export const PlanCard = ({
   plan,
+  tier,
   onBuild,
   onCancel,
 }: {
   plan: Plan;
+  tier?: Tier;
   onBuild: () => void;
   onCancel: () => void;
 }) => (
@@ -297,6 +325,11 @@ export const PlanCard = ({
       <span className="text-sm font-medium">{`${CHAT_TEXT.planTitle} ${plan.title}`}</span>
     </div>
     <PlanBody plan={plan} />
+    {tier === 'CODE' ? (
+      <Alert className="mt-3">
+        <AlertDescription>{CHAT_TEXT.codeNotice}</AlertDescription>
+      </Alert>
+    ) : null}
     <div className="mt-4 flex flex-wrap items-center gap-2">
       <Button size="sm" onClick={onBuild}>
         {CHAT_TEXT.build}

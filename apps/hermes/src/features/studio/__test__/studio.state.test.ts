@@ -17,6 +17,7 @@ const plan: Plan = {
 };
 
 const version = (number: number, prompt = 'prompt'): Version => ({
+  kind: 'SPEC',
   number,
   prompt,
   plan,

@@ -3,6 +3,7 @@ import type { StudioAction, StudioState } from '@/types/studio';
 export const initialStudioState: StudioState = {
   toolId: null,
   error: null,
+  reply: null,
   versions: [],
   current: null,
   flow: null,
@@ -18,8 +19,11 @@ export const studioReducer = (state: StudioState, action: StudioAction): StudioS
         ...state,
         flow: { prompt: action.prompt, stage: 'planning', answers: [], questions: [], seconds: 0 },
         error: null,
+        reply: null,
         view: 'chat',
       };
+    case 'replied':
+      return { ...state, flow: null, reply: action.message, view: 'chat' };
     case 'tick':
       return state.flow
         ? { ...state, flow: { ...state.flow, seconds: state.flow.seconds + 1 } }
@@ -46,7 +50,16 @@ export const studioReducer = (state: StudioState, action: StudioAction): StudioS
         : state;
     case 'planned':
       return state.flow
-        ? { ...state, flow: { ...state.flow, stage: 'review', plan: action.plan, seconds: 0 } }
+        ? {
+            ...state,
+            flow: {
+              ...state.flow,
+              stage: 'review',
+              plan: action.plan,
+              tier: action.tier,
+              seconds: 0,
+            },
+          }
         : state;
     case 'approved':
       return state.flow
