@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  TEMPLATES,
+  EXAMPLE_SPECS,
   defaultValues,
   evaluateSpec,
   formatValue,
-  matchTemplate,
   outputsOf,
   verifySpec,
 } from './index.ts';
@@ -87,14 +86,17 @@ describe('formula', () => {
 });
 
 describe('verifier', () => {
-  const base = TEMPLATES[0]!.spec;
+  const base = EXAMPLE_SPECS[0]!.spec;
   const clone = () => structuredClone(base);
 
-  it.each(TEMPLATES.map((t) => [t.id, t.spec] as const))('template %s passes', (_id, spec) => {
-    const r = verifySpec(spec);
-    expect(r.issues).toEqual([]);
-    expect(r.ok).toBe(true);
-  });
+  it.each(EXAMPLE_SPECS.map((t) => [t.id, t.spec] as const))(
+    'example spec %s passes',
+    (_id, spec) => {
+      const r = verifySpec(spec);
+      expect(r.issues).toEqual([]);
+      expect(r.ok).toBe(true);
+    },
+  );
 
   const codeOf = (mutate: (s: ReturnType<typeof clone>) => void): string[] => {
     const s = clone();
@@ -135,8 +137,8 @@ describe('verifier', () => {
 });
 
 describe('engine', () => {
-  it('computes the loan template', () => {
-    const spec = verifySpec(TEMPLATES[0]!.spec).spec!;
+  it('computes the loan example', () => {
+    const spec = verifySpec(EXAMPLE_SPECS[0]!.spec).spec!;
     const out = outputsOf(
       spec,
       evaluateSpec(spec, { ...defaultValues(spec), amount: 100000, rate: 12, months: 12 }),
@@ -145,7 +147,7 @@ describe('engine', () => {
   });
 
   it('handles zero interest and clamps out-of-range input', () => {
-    const spec = verifySpec(TEMPLATES[0]!.spec).spec!;
+    const spec = verifySpec(EXAMPLE_SPECS[0]!.spec).spec!;
     const zero = evaluateSpec(spec, { ...defaultValues(spec), amount: 1200, rate: 0, months: 12 });
     expect(zero.emi).toBe(100);
     const clamped = evaluateSpec(spec, { ...defaultValues(spec), months: -5, amount: Number.NaN });
@@ -155,7 +157,7 @@ describe('engine', () => {
   it('never yields a non-finite displayed value across random inputs for every template', () => {
     let seed = 7;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    for (const t of TEMPLATES) {
+    for (const t of EXAMPLE_SPECS) {
       const spec = verifySpec(t.spec).spec!;
       for (let i = 0; i < 200; i++) {
         const values = defaultValues(spec);
@@ -179,14 +181,5 @@ describe('engine', () => {
     expect(formatValue(12.345, { as: 'percent', decimals: 1 })).toBe('12.3%');
     expect(formatValue(Number.NaN, { as: 'number' })).toBe('-');
     expect(formatValue(null, { as: 'number' })).toBe('-');
-  });
-});
-
-describe('templates', () => {
-  it('matches by keyword', () => {
-    expect(matchTemplate('loan emi calculator')?.id).toBe('loan-emi');
-    expect(matchTemplate('Split the BILL with tip')?.id).toBe('tip-split');
-    expect(matchTemplate('compound growth of my sip')?.id).toBe('investment-growth');
-    expect(matchTemplate('make me a poem generator')).toBeNull();
   });
 });

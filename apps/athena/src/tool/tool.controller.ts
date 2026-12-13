@@ -16,19 +16,19 @@ import { paginationQuerySchema, uuidSchema } from '../utilities/schemas';
 import type { PaginationQuery } from '../utilities/schemas';
 import {
   createRecordSchema,
-  createToolSchema,
+  buildToolSchema,
+  planToolSchema,
   listRecordsQuerySchema,
   recordParamsSchema,
-  refineToolSchema,
   renameToolSchema,
   versionParamsSchema,
 } from './tool.dto';
 import type {
   CreateRecordDto,
-  CreateToolDto,
+  BuildToolDto,
+  PlanToolDto,
   ListRecordsQuery,
   RecordParams,
-  RefineToolDto,
   RenameToolDto,
   VersionParams,
 } from './tool.dto';
@@ -39,12 +39,20 @@ import { ToolService } from './tool.service';
 export class ToolController {
   constructor(private readonly toolService: ToolService) {}
 
+  @Post('plan')
+  plan(
+    @Req() request: FastifyRequest,
+    @Body(new ZodValidationPipe(planToolSchema)) body: PlanToolDto,
+  ) {
+    return this.toolService.plan(request.user, body);
+  }
+
   @Post()
   create(
     @Req() request: FastifyRequest,
-    @Body(new ZodValidationPipe(createToolSchema)) body: CreateToolDto,
+    @Body(new ZodValidationPipe(buildToolSchema)) body: BuildToolDto,
   ) {
-    return this.toolService.create(request.user, body.prompt);
+    return this.toolService.create(request.user, body);
   }
 
   @Get()
@@ -82,9 +90,9 @@ export class ToolController {
   refine(
     @Req() request: FastifyRequest,
     @Param('id', new ZodValidationPipe(uuidSchema)) id: string,
-    @Body(new ZodValidationPipe(refineToolSchema)) body: RefineToolDto,
+    @Body(new ZodValidationPipe(buildToolSchema)) body: BuildToolDto,
   ) {
-    return this.toolService.refine(request.user, id, body.prompt);
+    return this.toolService.refine(request.user, id, body);
   }
 
   @Get(':id/versions')

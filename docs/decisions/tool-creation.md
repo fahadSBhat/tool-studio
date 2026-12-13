@@ -33,3 +33,27 @@
 - **Date:** 2026-12-13
 - **Decision:** `ToolGenerator` turns a prompt into a verified spec. The first implementation matches keywords to the six verified templates, so tool creation works with no API key. The LangGraph and Gemini generator is added behind the same interface.
 - **Status:** the agent, the code tier and the sandbox are not part of this change.
+
+## 013. The tool agent is two LangGraph graphs behind the tools API; the template generator is gone
+
+- **Date:** 2026-12-13
+- **Supersedes:** 012 (template generator first). The keyword matcher, `TemplateGenerator` and `matchTemplate` are deleted. `@studio/daedalus` keeps the six verified specs only as test fixtures and as the worked example shown to the model (`EXAMPLE_SPECS`). With no key or no model ids configured, the API answers 503; nothing falls back to canned tools.
+- **Decision:** `apps/athena/src/agent` runs LangGraph state graphs on Gemini (`@langchain/langgraph` 1.8, `@langchain/google-genai` 2.3).
+  - **Plan graph** (`POST /tools/plan`): `understand` (intake, fast model) then either stops with up to 3 questions (only on the first round), stops as `unsupported` with a one-sentence reason, or continues to `plan` (fast model).
+  - **Build graph** (`POST /tools`, `POST /tools/:id/refine`): `build` (strong model) then `verify` (the `daedalus` verifier, not the model) then up to 2 `repair` rounds that receive the issue codes and paths. An unreadable reply counts as a failed draft and is repaired like any other. Nothing is saved unless the verifier passes.
+- **Why synchronous and stateless for now:** both graphs finish in 2 to 40 seconds, and the studio already holds the conversation state, so the API takes the prompt, answers and approved plan on each call. No checkpointer, queue or streaming yet; those are the next step if runs get longer or need to survive a restart. Planner, then builder, matches the studio's existing questions, plan card, build flow.
+- **Safety:** user text is wrapped in `<request>`, `<answers>` and `<current_spec>` tags and declared to be data. The model cannot pick what is saved: the verifier decides. Provider errors are logged with keys redacted and answered with a generic 502; a failed build answers 422 with the verifier issues.
+- **Known cost:** the strong model takes about 10 to 35 seconds to build a spec. The UI shows progress steps by time, not by real graph events.
+
+## 014. Gemini model ids live in `infra_settings`, the key in the environment
+
+- **Date:** 2026-12-13
+- **Decision:** `infra_settings` key `ai.models` holds `{ "fast": "...", "strong": "..." }`. The API key is `GOOGLE_GENERATIVE_AI_API_KEY` (gitignored `.env`). `GEMINI_MODEL` is only a one-model fallback for local use. Models are never named in code.
+- **Why:** models are retired often (`gemini-2.5-flash` already refuses new users), and changing a setting is cheaper than a deploy.
+- **Dev setup used:** `fast = gemini-3.5-flash-lite`, `strong = gemini-3.5-flash`.
+
+## 015. The planner tells the model what saving means, and prefers a simpler build to a refusal
+
+- **Date:** 2026-12-13
+- **Decision:** the capability list given to the model says explicitly that logs and trackers are supported as one saved record per entry, and that a to-do list (many items in one record), a web page, PDFs, charts and dates are not. When a simpler version fits, the planner chooses it and lists what it left out under "out of scope" instead of refusing.
+- **Why:** the first version told a user that "a tracker for my gym workouts" needed unsupported data storage, which was wrong, and refused a request a single-entry form could serve.
