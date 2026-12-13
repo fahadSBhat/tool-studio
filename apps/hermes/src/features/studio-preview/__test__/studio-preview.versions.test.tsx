@@ -45,7 +45,6 @@ const versions = [
   version(3, 'Restored v1'),
 ];
 
-// Radix menus measure and observe elements, which jsdom does not implement.
 beforeAll(() => {
   globalThis.ResizeObserver ??= class {
     observe() {}

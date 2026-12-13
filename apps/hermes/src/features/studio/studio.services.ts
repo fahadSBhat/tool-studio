@@ -13,7 +13,6 @@ import type { Answer, Engine, Plan, StyleName, Tier } from '@/types/studio';
 
 import { API_ENDPOINTS } from './studio.constants';
 
-/** The remembered style, sent only when there is one so the planner can skip the question. */
 const withStyle = (style: StyleName | null) => (style ? { style } : {});
 
 export const planTool = (
@@ -58,7 +57,6 @@ export const refineTool = (
     responseSchema: toolWithVersionSchema,
   });
 
-/** Builds a new tool with both engines from the same plan; each result is saved as a version. */
 export const compareTool = (
   prompt: string,
   answers: Answer[],
@@ -72,7 +70,6 @@ export const compareTool = (
     responseSchema: compareResponseSchema,
   });
 
-/** The same for a change: both engines start from the tool's latest version. */
 export const compareRefine = (
   toolId: string,
   prompt: string,

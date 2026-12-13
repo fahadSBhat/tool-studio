@@ -2,22 +2,15 @@ import { InMemoryRunner } from '@google/adk';
 import type { BaseAgent } from '@google/adk';
 import { ADK_APP_NAME, ADK_USER_ID } from './adk.constants';
 
-/** A model call failed (provider error, timeout). Not a bad reply, so it is never retried or repaired. */
 export class AdkModelError extends Error {}
 
 export type AdkRun = {
-  /** Final session state. */
   state: Record<string, unknown>;
   trace: string[];
-  /** How many times each agent produced an event, used to count repairs. */
   calls: Record<string, number>;
   durationMs: number;
 };
 
-/**
- * Runs an agent once in a fresh in-memory session and returns the final state. The API is stateless
- * (the studio holds the conversation), so nothing is kept between requests.
- */
 export const runAdk = async (
   agent: BaseAgent,
   initialState: Record<string, unknown>,
@@ -38,15 +31,12 @@ export const runAdk = async (
     sessionId: session.id,
     newMessage: { role: 'user', parts: [{ text: 'Start.' }] },
   })) {
-    // ADK turns a failed model call into an event instead of throwing. Rethrow it: a provider error
-    // (quota, outage, timeout) is not a bad draft, and LangGraph reports it as a failure too.
     if (event.errorCode || event.errorMessage) {
       throw new AdkModelError(event.errorMessage ?? `Model call failed (${event.errorCode})`);
     }
     const author = event.author;
     if (!author || author === 'user' || event.partial) continue;
     calls[author] = (calls[author] ?? 0) + 1;
-    // LLM agents are named by agent; the non-LLM agents describe what they decided.
     const note = event.content?.parts?.map((part) => part.text ?? '').join('') ?? '';
     trace.push(llmAgents.includes(author) ? author : note || author);
   }

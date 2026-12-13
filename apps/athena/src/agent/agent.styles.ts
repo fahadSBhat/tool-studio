@@ -6,7 +6,6 @@ import type { Answer } from './agent.schemas';
  * Colours come from the theme by default, so a style changes shape, spacing and mood, not brand colours.
  * If the person asks for particular colours, that request wins over a style's mention of the primary colour.
  */
-/** The names the API accepts as a remembered style. Kept equal to STYLE_PRESETS by a test. */
 export const STYLE_NAMES = ['Modern', 'Minimal', 'Creative', 'Professional', 'Friendly'] as const;
 export type StyleName = (typeof STYLE_NAMES)[number];
 
@@ -53,16 +52,12 @@ export const STYLE_PRESETS: readonly StylePreset[] = [
 export const styleOptions = (): string[] =>
   STYLE_PRESETS.map((preset) => `${preset.name} — ${preset.description}`);
 
-/** The question that asks for the tool's colours. Its answer reaches the builder as the palette to use. */
 export const COLOUR_QUESTION_TEXT = 'Which primary and secondary colours should it use?';
 
-/** What a question about colours looks like, whoever wrote it (the planner model or this code). */
 export const COLOUR_QUESTION = /colou?rs?\b|palette/i;
 
-/** The answer that keeps the app's own colours instead of a palette. */
 export const APP_COLOURS_OPTION = "App colours — keep the app's own theme";
 
-/** Ready choices for the colour question. People can also type their own, like "navy and orange". */
 export const colourOptions = (): string[] => [
   'Gold and green — gold primary, green secondary',
   'Blue and orange — blue primary, orange secondary',
@@ -71,7 +66,6 @@ export const colourOptions = (): string[] => [
   APP_COLOURS_OPTION,
 ];
 
-/** What the person answered about colours, or null when they kept the app's colours or left it to us. */
 export const pickedColours = (answers: Answer[]): string | null => {
   for (const entry of answers) {
     if (!COLOUR_QUESTION.test(entry.question)) continue;
@@ -94,6 +88,5 @@ export const pickedStyle = (answers: Answer[]): StylePreset | null => {
   return null;
 };
 
-/** The preset with this name, or null. Used for the style the user chose earlier and the studio remembered. */
 export const styleNamed = (name: string | null | undefined): StylePreset | null =>
   STYLE_PRESETS.find((preset) => preset.name === name) ?? null;

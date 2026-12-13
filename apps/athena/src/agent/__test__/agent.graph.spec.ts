@@ -14,7 +14,6 @@ import {
   styleOptions,
 } from '../agent.styles';
 
-/** An answered colour question: once colours are chosen the planner goes on to the plan. */
 const colourAnswer = { question: COLOUR_QUESTION_TEXT, answer: 'Gold and green' };
 import type { PlanRun } from '../agent.graph';
 import type { JsonCaller } from '../agent.graph';
@@ -212,7 +211,6 @@ describe('plan graph', () => {
     const b = await planRun(form.call, { prompt: 'loan calculator', answers: [], base: null });
 
     expect(a.outcome.status).toBe('plan');
-    // A form tool is asked for colours (choosing some makes it a code tool), never for a style.
     expect(b.outcome.status === 'questions' && b.outcome.questions.map((q) => q.id)).toEqual([
       'colours',
     ]);

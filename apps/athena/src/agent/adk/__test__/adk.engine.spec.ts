@@ -133,7 +133,6 @@ describe('ADK plan pipeline', () => {
   it('plans a code tool as tier CODE with the code planner prompt', async () => {
     const { engine, seen } = setup([{ understood: 'x', fit: 'code', questions: [] }, planReply]);
 
-    // A first request would be asked for a style; with one answered, it goes straight to the plan.
     const { outcome } = await engine.plan(
       planInput({
         prompt: 'a timer',

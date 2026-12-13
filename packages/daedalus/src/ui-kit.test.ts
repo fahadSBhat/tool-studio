@@ -167,7 +167,6 @@ describe('data-palette', () => {
 
     expect(css).toContain(':root,[data-palette="amber emerald"]{');
     expect(css).toContain(':root.dark,.dark [data-palette="amber emerald"]{');
-    // The page is the primary's lightest tint in light mode and the secondary's darkest shade in dark mode.
     expect(css).toContain('--background:var(--color-amber-50)');
     expect(css).toContain('--background:var(--color-emerald-950)');
     expect(css).toContain('--primary:var(--color-amber-600)');

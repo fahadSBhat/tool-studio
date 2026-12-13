@@ -10,7 +10,6 @@ export const STUDIO_TEXT = {
   preview: 'Preview',
 } as const;
 
-/** The visual styles the API accepts, in the order the planner offers them. */
 export const STYLE_NAMES = [
   'Modern',
   'Minimal',
@@ -19,7 +18,6 @@ export const STYLE_NAMES = [
   'Friendly',
 ] as const satisfies readonly StyleName[];
 
-/** Where the chosen style is remembered in this browser. */
 export const STYLE_STORAGE_KEY = 'studio.style';
 
 export const API_ENDPOINTS = {

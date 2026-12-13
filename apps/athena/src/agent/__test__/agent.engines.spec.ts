@@ -92,7 +92,6 @@ describe('engine selection', () => {
     const { service } = makeService({
       langgraph: () => Promise.resolve(queue.shift()),
       adkReplies: replies,
-      // With code tools off a form tool is not asked for colours, so the outcome is a plain plan.
       settings: { 'tools.codeTierEnabled': false },
     });
 
@@ -176,7 +175,6 @@ describe('engine in the tools API', () => {
 
   it('records the engine on each version and counts both toward the daily build limit', () => {
     expect(GENERATOR_BY_ENGINE).toEqual({ langgraph: 'gemini', adk: 'gemini-adk' });
-    // The `generator` column is varchar(20), and the limit query filters on this list.
     expect(MODEL_GENERATORS).toEqual(expect.arrayContaining(['gemini', 'gemini-adk']));
     expect(MODEL_GENERATORS.every((value) => value.length <= 20)).toBe(true);
   });

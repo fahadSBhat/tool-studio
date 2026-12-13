@@ -25,10 +25,6 @@ const whenText = (createdAt: string) =>
     minute: '2-digit',
   });
 
-/**
- * The version pill. With versions to show it opens a list, newest first, and choosing one previews it.
- * Each row says what that version was asked for, when, and which engine built it.
- */
 export const VersionPicker = ({
   versions,
   current,
@@ -101,7 +97,6 @@ export const BrowserChrome = ({
 }: {
   address: string;
   badge?: string;
-  /** All versions of this tool. With them the badge opens a list to switch between. */
   versions?: Version[];
   current?: number;
   onSelectVersion?: (number: number) => void;

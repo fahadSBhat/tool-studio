@@ -9,11 +9,6 @@ export const SANDBOX_TEXT = {
   reload: 'Reload tool',
 } as const;
 
-/**
- * CSS variables copied from the app's theme into the sandbox page, so the tool follows light and dark.
- * This is every variable the UI kit's theme defines in `:root` (a test keeps the two in step), because
- * the Tailwind classes and the kit's components inside the tool refer to them.
- */
 export const THEME_VARIABLES = [
   'radius',
   'background',

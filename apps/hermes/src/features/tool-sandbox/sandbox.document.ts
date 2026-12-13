@@ -58,14 +58,6 @@ const MOUNT_SOURCE = `(function () {
   }
 })();`;
 
-/**
- * The page's own defaults. They sit in the lowest layer, declared before the tool's Tailwind layers, so
- * any Tailwind class wins over them (unlayered rules would beat every utility, for example `outline-none`).
- *
- * A tool built with Tailwind (it installs a `data-tool-css` sheet) fills the whole page, so it can paint
- * the page background itself and no frame of the theme colour shows around it. Older tools, which have no
- * such sheet, keep the page's padding.
- */
 const BASE_CSS = `@layer host,theme,base,components,utilities;
 @layer host{
 *,*::before,*::after{box-sizing:border-box}
@@ -86,7 +78,6 @@ export type SandboxInput = {
   compiled: string;
   /** Theme variables as `--name: value;` declarations. */
   themeCss: string;
-  /** Whether the app is in dark mode, which turns on the `dark:` classes. */
   dark?: boolean;
 };
 

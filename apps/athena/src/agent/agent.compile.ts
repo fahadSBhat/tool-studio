@@ -70,11 +70,6 @@ export type Runtime = { js: string; hash: string };
 
 let runtime: Promise<Runtime> | undefined;
 
-/**
- * React, ReactDOM and the UI kit's components as one script that sets `window.React`,
- * `window.__createRoot` and `window.__ui`. Built once per process. React appears once, on purpose: the
- * kit's components and the tool must share it or hooks break.
- */
 export function getRuntime(): Promise<Runtime> {
   runtime ??= kitCss()
     .then((css) =>

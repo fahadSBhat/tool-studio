@@ -6,7 +6,6 @@ import type { Comparison, Plan, Version } from '@/types/studio';
 
 import { ComparePreview } from '../studio-preview.compare';
 
-// The real renderers are covered by their own tests; here they only say which version they were given.
 vi.mock('@/features/tool-renderer', () => ({
   ToolRenderer: ({ spec }: { spec: { title: string } }) => (
     <div data-testid="tool">{spec.title}</div>

@@ -47,7 +47,6 @@ export type UsageListener = (usage: { input: number; output: number }) => void;
 export const createGeminiCaller = (
   apiKey: string,
   models: ModelIds,
-  /** Called after every model call with its token counts, so a run can report what it cost. */
   onUsage?: UsageListener,
 ): JsonCaller => {
   const cache = new Map<ModelTier, ChatGoogleGenerativeAI>();

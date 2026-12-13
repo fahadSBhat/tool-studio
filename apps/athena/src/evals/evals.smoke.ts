@@ -7,7 +7,6 @@ import { smokeImportsPlugin } from '../agent/agent.ui-kit';
 
 export type SmokeResult = { ok: true } | { ok: false; error: string };
 
-/** These stay outside the bundle so the tool and the UI kit's components share the API's one React. */
 const SHARED = ['react', 'react/jsx-runtime', 'react-dom'];
 
 /**

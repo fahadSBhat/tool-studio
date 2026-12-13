@@ -39,7 +39,6 @@ export default function App() {
   );
 }`;
 
-/** A page just real enough to catch the stylesheets a script installs. */
 const fakePage = () => {
   const styles: { attrs: Record<string, string>; textContent: string }[] = [];
   const document = {
@@ -58,7 +57,6 @@ const fakePage = () => {
   return { styles, document };
 };
 
-/** Runs the runtime and then a compiled tool, as the sandbox page does. */
 const runInPage = async (js: string) => {
   const runtime = await getRuntime();
   const { styles, document } = fakePage();
@@ -149,7 +147,6 @@ describe('a tool that uses the UI kit and Tailwind', () => {
     expect(result.js).toContain('window.__ui.components.card');
     expect(result.js).toContain('window.__ui.utils');
     expect(result.js).toContain('window.__ui.icons');
-    // Radix and the components themselves are in the runtime, not in every tool.
     expect(result.js).not.toContain('radix');
     expect(result.js.length).toBeLessThan(15_000);
   });
@@ -162,11 +159,9 @@ describe('a tool that uses the UI kit and Tailwind', () => {
     const toolSheet = styles.find((style) => 'data-tool-css' in style.attrs)?.textContent ?? '';
     const kitSheet = styles.find((style) => 'data-kit-css' in style.attrs)?.textContent ?? '';
 
-    // Classes only this tool uses are in its own sheet...
     expect(toolSheet).toContain('.tracking-widest');
     expect(toolSheet).toContain('.grid-cols-7');
     expect(kitSheet).not.toContain('.grid-cols-7');
-    // ...and classes the kit already carries are not repeated.
     expect(toolSheet).not.toContain('.bg-primary{');
     expect(kitSheet).toContain('.bg-primary');
     expect(toolSheet.length).toBeLessThan(kitSheet.length / 3);
@@ -202,14 +197,12 @@ export default function App() {
     const { styles } = await runInPage(result.js);
     const sheet = styles.find((style) => 'data-tool-css' in style.attrs)?.textContent ?? '';
 
-    // The rules for light, for dark, and for the page root (menus and dialogs are drawn outside the tool).
     expect(sheet).toMatch(
       /:root,\[data-palette=amber\\ emerald\]\{[^}]*--primary:var\(--color-amber-600\)/,
     );
     expect(sheet).toMatch(
       /:root\.dark,\.dark \[data-palette=amber\\ emerald\]\{[^}]*--background:var\(--color-emerald-950\)/,
     );
-    // The colours they point to are defined in the same sheet, so nothing is left unresolved.
     expect(sheet).toMatch(/--color-amber-600:oklch\(/);
     expect(sheet).toMatch(/--color-emerald-950:oklch\(/);
   });
@@ -248,7 +241,6 @@ export default function App() {
     expect(sheet).toMatch(/\.dark\\:bg-emerald-950/);
     expect(sheet).toMatch(/\.dark\\:text-amber-200/);
     expect(sheet).toMatch(/\.hover\\:bg-amber-600/);
-    // The button resolves bg-primary and bg-amber-500 to one: the later one wins, not both.
     expect(result.js).toContain('bg-amber-500');
   });
 
@@ -305,8 +297,6 @@ describe('getRuntime', () => {
     'holds exactly one copy of React, because two would break hooks',
     { timeout: 30_000 },
     async () => {
-      // What React, its JSX runtime (the kit's components use it) and ReactDOM carry in the same build,
-      // counted by a marker each of them contains.
       const baseline = await build({
         stdin: {
           contents:

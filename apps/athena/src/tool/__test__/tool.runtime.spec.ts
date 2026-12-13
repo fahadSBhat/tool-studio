@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { ToolController } from '../tool.controller';
 import type { ToolService } from '../tool.service';
 
-/** Just enough of a reply to see what the controller set. */
 const fakeReply = () => {
   const headers: Record<string, string> = {};
   const reply = {

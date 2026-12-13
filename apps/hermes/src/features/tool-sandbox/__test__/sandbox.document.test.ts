@@ -67,7 +67,6 @@ describe('sandbox document', () => {
 
     expect(html).toContain('@layer host,theme,base,components,utilities;');
     expect(html).toMatch(/@layer host\{[\s\S]*box-sizing:border-box[\s\S]*\}/);
-    // Nothing outside a layer, where it would beat every utility class.
     const css = /<style>([\s\S]*?)<\/style>/.exec(html)?.[1] ?? '';
     expect(css.replace(/@layer host\{[\s\S]*\n\}/, '')).not.toMatch(/box-sizing|outline/);
   });
@@ -76,7 +75,6 @@ describe('sandbox document', () => {
     const html = build();
 
     expect(html).toContain('html:has(style[data-tool-css]) body{padding:0}');
-    // The padding stays the default; only a page that carries the tool sheet loses it.
     expect(html).toMatch(/body\{font-family[^}]*padding:16px/);
   });
 

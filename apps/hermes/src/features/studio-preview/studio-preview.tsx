@@ -27,10 +27,8 @@ export const StudioPreview = ({
   device: Device;
   active: boolean;
   version?: Version;
-  /** Every version of the tool, so the version badge can list them. */
   versions?: Version[];
   onSelectVersion?: (number: number) => void;
-  /** Set while two engines' results of one request are shown together. */
   compare?: Comparison | null;
   onCompareView?: (view: CompareView) => void;
   onKeep?: (number: number) => void;

@@ -6,10 +6,8 @@ import { MAX_PROMPT_LENGTH } from './tool.constants';
 
 const prompt = z.string().trim().min(1).max(MAX_PROMPT_LENGTH);
 
-/** Which framework runs the agent. LangGraph unless the caller asks for Google ADK. */
 const engine = z.enum(AGENT_ENGINES).default(DEFAULT_ENGINE);
 
-/** The visual style the user set once. The studio remembers it and sends it, so the planner stops asking. */
 const style = z.enum(STYLE_NAMES).optional();
 
 /** Asks the planner for questions or a plan. 	oolId makes it a change to an existing tool. */
@@ -34,7 +32,6 @@ export const buildToolSchema = z.strictObject({
 });
 export type BuildToolDto = z.output<typeof buildToolSchema>;
 
-/** The same request as a build, without an engine: a comparison builds it with every engine. */
 export const compareToolSchema = buildToolSchema.omit({ engine: true });
 export type CompareToolDto = z.output<typeof compareToolSchema>;
 

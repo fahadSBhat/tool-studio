@@ -92,7 +92,6 @@ const versionValues = (content: VersionContent) =>
 
 const tooMany = (message: string) => new HttpException(message, HttpStatus.TOO_MANY_REQUESTS);
 
-/** What a change is called in the version history: a diff for form tools, the plan's summary otherwise. */
 const refineSummary = (base: Base | null, content: VersionContent, plan: Plan | undefined) =>
   content.kind === 'SPEC' && base?.tier === 'SPEC'
     ? diffSummary(base.spec, content.spec)
@@ -100,7 +99,6 @@ const refineSummary = (base: Base | null, content: VersionContent, plan: Plan | 
 
 type BuiltContent = { content: VersionContent; metrics: RunMetrics };
 
-/** One entry per engine, in a fixed order: the saved version and what it cost, or why it failed. */
 const comparisonResults = (
   outcomes: EngineOutcome<BuiltContent>[],
   rows: Map<AgentEngineId, ToolVersion>,
@@ -268,12 +266,6 @@ export class ToolService {
     }
   }
 
-  /**
-   * Builds a new tool with every engine at once, from the same plan, and saves each result as a version
-   * (version 1 is LangGraph's, version 2 is ADK's) so they can be compared side by side. If one engine
-   * fails the other's result is still saved and the failure is reported; if all fail it answers like a
-   * single failed build.
-   */
   async compareCreate(user: AuthUser, dto: CompareToolDto) {
     try {
       await this.assertUnderToolLimit(user);
@@ -317,7 +309,6 @@ export class ToolService {
     }
   }
 
-  /** The same comparison for a change: both engines start from the tool's latest version. */
   async compareRefine(user: AuthUser, id: string, dto: CompareToolDto) {
     try {
       const tool = await this.ownedTool(user, id);
@@ -495,7 +486,6 @@ export class ToolService {
     return this.buildContent(dto, base);
   }
 
-  /** Builds content with the engine the request names. The caller has already checked the daily limit. */
   private async buildContent(
     dto: BuildToolDto,
     base: Base | null,
@@ -575,7 +565,6 @@ export class ToolService {
         ),
       );
     const max = user.kind === 'GUEST' ? MAX_BUILDS_PER_DAY_GUEST : MAX_BUILDS_PER_DAY_MEMBER;
-    // A comparison builds once per engine, so it needs that many builds left, not just one.
     if (total + builds > max) {
       throw tooMany('You have reached the daily limit for building tools. Try again tomorrow.');
     }
@@ -614,7 +603,6 @@ export class ToolService {
     return { tool: updated, version: versions[0] };
   }
 
-  /** Adds several versions in one step, numbered in order, so a comparison is saved all or nothing. */
   private async appendVersions(user: AuthUser, tool: Tool, inputs: NewVersion[]) {
     const last = inputs.at(-1);
     if (!last) throw new Error('There is nothing to save');

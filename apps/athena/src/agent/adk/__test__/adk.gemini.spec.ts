@@ -15,10 +15,6 @@ const geminiReply = (text: string) =>
     { status: 200, headers: { 'content-type': 'application/json' } },
   );
 
-/**
- * The real Gemini client from ADK, with `fetch` stubbed so nothing leaves the machine. This is the only
- * test that exercises the real wire format, so it checks what Google would actually be sent.
- */
 describe('ADK over the real Gemini client (fetch stubbed)', () => {
   afterEach(() => vi.unstubAllGlobals());
 

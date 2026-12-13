@@ -14,7 +14,6 @@ export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-/** Retries a model call a few times when Google answers with a rate limit or a busy error. */
 export const withRetry =
   (call: JsonCaller): JsonCaller =>
   async (input) => {
@@ -36,7 +35,6 @@ export const parseEngines = (flag: string | undefined): AgentEngineId[] => {
   throw new Error(`--engine must be one of ${[...AGENT_ENGINES, 'both'].join(', ')}`);
 };
 
-/** The real engines on Gemini, with the evals' retry policy. */
 export const makeEngine = (id: AgentEngineId, apiKey: string, models: ModelIds): AgentEngine =>
   id === 'adk'
     ? new AdkEngine(

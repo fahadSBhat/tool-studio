@@ -77,8 +77,7 @@ export const useStudioFlow = () => {
     let cancelled = false;
     const given = answers ?? [];
     const run = compare
-      ? // Both engines build from this one approved plan, so the results are comparable.
-        (toolId
+      ? (toolId
           ? compareRefine(toolId, prompt, given, plan, tier, style)
           : compareTool(prompt, given, plan, tier, style)
         ).then((result) => {
@@ -102,20 +101,17 @@ export const useStudioFlow = () => {
     };
   }, [stage, prompt, answers, plan, tier, toolId, engine, style, compare]);
 
-  // The style is chosen once and remembered in this browser, so it is read back after the page loads.
   useEffect(() => {
     const saved = readStoredStyle();
     if (saved) dispatch({ type: 'style', style: saved });
   }, []);
 
-  /** Sets the style and remembers it for next time. Null goes back to being asked. */
   const chooseStyle = (next: StyleName | null) => {
     writeStoredStyle(next);
     dispatch({ type: 'style', style: next });
   };
 
   const answer = (entries: Answer[]) => {
-    // Answering the planner's style question is how the style gets chosen: remember it, never ask again.
     const picked = styleFromAnswers(entries);
     if (picked) chooseStyle(picked);
     dispatch({ type: 'answered', answers: entries });
@@ -130,10 +126,6 @@ export const useStudioFlow = () => {
       .catch((error: unknown) => dispatch({ type: 'failed', message: errorText(error) }));
   };
 
-  /**
-   * Keeps one engine's result from a comparison. The newest version is already the tool's current one, so
-   * keeping it just ends the comparison; keeping the older one copies it forward as the new latest.
-   */
   const keep = (number: number) => {
     const latest = Math.max(...state.versions.map((version) => version.number));
     if (number === latest) dispatch({ type: 'closeCompare' });

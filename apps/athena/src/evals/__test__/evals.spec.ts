@@ -228,7 +228,6 @@ describe('render smoke test', () => {
     expect(await renderSmoke('export default function App( {')).toMatchObject({ ok: false });
   });
 
-  // Each of these bundles the real kit with esbuild, which is slow when the whole suite runs at once.
   describe('with the UI kit', { timeout: 30_000 }, () => {
     it('renders a tool built from the real components, with hooks and icons', async () => {
       const ok = await renderSmoke(`

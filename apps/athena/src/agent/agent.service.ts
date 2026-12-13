@@ -40,7 +40,6 @@ const modelsSettingSchema = z.object({
 export const redactKeys = (text: string) =>
   text.replace(/\b(?:AQ\.|AIza)[\w.-]{10,}/g, '[redacted-key]');
 
-/** Runs the planner and builder on LangGraph or Google ADK. All Gemini access goes through this class. */
 @Injectable()
 export class AgentService {
   private readonly logger = new Logger(AgentService.name);
@@ -50,7 +49,6 @@ export class AgentService {
     private readonly infraSettings: InfraSettingsService,
     /** Tests provide a fake model under this token; production leaves it unset. */
     @Optional() @Inject(AGENT_CALLER) private readonly callOverride?: JsonCaller,
-    /** Tests provide fake ADK models under this token; production leaves it unset. */
     @Optional() @Inject(ADK_MODEL_FACTORY) private readonly adkModelsOverride?: ModelFactory,
   ) {}
 
@@ -129,7 +127,6 @@ export class AgentService {
     return this.settingIsNotFalse(CODE_TIER_SETTING_KEY);
   }
 
-  /** The ADK engine is on unless an admin sets `ai.adkEnabled` to false. */
   async adkEnabled(): Promise<boolean> {
     return this.settingIsNotFalse(ADK_ENGINE_SETTING_KEY);
   }
