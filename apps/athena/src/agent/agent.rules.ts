@@ -1,6 +1,13 @@
-import { STYLE_PRESETS, styleOptions } from './agent.styles';
+import {
+  COLOUR_QUESTION,
+  COLOUR_QUESTION_TEXT,
+  STYLE_PRESETS,
+  colourOptions,
+  pickedColours,
+  styleOptions,
+} from './agent.styles';
 import type { StyleName } from './agent.styles';
-import type { Answer, Base, Intake, PlanOutcome, Tier } from './agent.schemas';
+import type { Answer, Base, Intake, PlanOutcome, Question, Tier } from './agent.schemas';
 
 /** Most answers kept before the agent decides on its own: about four rounds of two or three questions. */
 export const MAX_ANSWERS = 10;
@@ -60,22 +67,51 @@ export const decideIntake = ({
 
   // Anything with its own interface gets a visual style choice, unless the user already named one in this
   // request or chose one earlier: a style is set once, then remembered.
-  const fresh = !base || intake.scope === 'rewrite';
-  if (intake.fit === 'code' && fresh && answers.length === 0 && !style) {
+  // Moving a form tool to code (to give it colours, say) is a new build too, whatever scope the model gave.
+  //
+  // A form tool has one fixed look and cannot take colours. So when someone picks a palette for what the
+  // planner took for a form, the tool becomes a code tool built in that palette; "App colours" keeps the form.
+  const fit = intake.fit === 'spec' && codeEnabled && pickedColours(answers) ? 'code' : intake.fit;
+  const fresh = !base || intake.scope === 'rewrite' || (fit === 'code' && base.tier !== 'CODE');
+  const asksColours = (list: Question[]) =>
+    !list.some((entry) => COLOUR_QUESTION.test(entry.question));
+
+  // A new form tool is also asked for colours, because choosing some is how it becomes a code tool.
+  if (
+    fit === 'spec' &&
+    codeEnabled &&
+    !base &&
+    answers.length === 0 &&
+    !wantsToStop(prompt, answers) &&
+    asksColours(questions)
+  ) {
+    questions = [
+      ...questions.slice(0, 2),
+      { id: 'colours', question: COLOUR_QUESTION_TEXT, options: colourOptions() },
+    ];
+  }
+
+  if (fit === 'code' && fresh && answers.length === 0 && !wantsToStop(prompt, answers)) {
     const named = STYLE_PRESETS.some((preset) =>
       prompt.toLowerCase().includes(preset.name.toLowerCase()),
     );
-    const styleAsked = questions.some((entry) => STYLE_QUESTION.test(entry.question));
-    if (!named && !styleAsked && !wantsToStop(prompt, answers)) {
-      questions = [
-        ...questions.slice(0, 2),
-        { id: 'style', question: 'Which style should it have?', options: styleOptions() },
-      ];
-    }
+    const askStyle =
+      !style && !named && !questions.some((entry) => STYLE_QUESTION.test(entry.question));
+    // The primary and secondary colours are asked for every new interface, so the tool is built in them.
+    const askColours = asksColours(questions);
+    const added: Question[] = [
+      ...(askColours
+        ? [{ id: 'colours', question: COLOUR_QUESTION_TEXT, options: colourOptions() }]
+        : []),
+      ...(askStyle
+        ? [{ id: 'style', question: 'Which style should it have?', options: styleOptions() }]
+        : []),
+    ];
+    if (added.length) questions = [...questions.slice(0, 3 - added.length), ...added];
   }
 
   // A greeting or plain question is answered by this one call; nothing is planned or built.
-  if (intake.fit === 'chat' && intake.reason.trim()) {
+  if (fit === 'chat' && intake.reason.trim()) {
     return {
       tier: null,
       trace: 'understand: chat',
@@ -83,8 +119,8 @@ export const decideIntake = ({
     };
   }
 
-  const codeOff = intake.fit === 'code' && !codeEnabled;
-  if (intake.fit === 'unsupported' || codeOff) {
+  const codeOff = fit === 'code' && !codeEnabled;
+  if (fit === 'unsupported' || codeOff) {
     return {
       tier: null,
       trace: 'understand: unsupported',
@@ -98,7 +134,7 @@ export const decideIntake = ({
     };
   }
 
-  const tier: Tier = intake.fit === 'code' ? 'CODE' : 'SPEC';
+  const tier: Tier = fit === 'code' ? 'CODE' : 'SPEC';
   if (questions.length > 0) {
     return {
       tier,

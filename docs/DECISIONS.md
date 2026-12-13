@@ -30,3 +30,4 @@ Append-only. Entries live in `docs/decisions/<module>.md`, numbered globally and
 | 024 | tools   | Plan card shows a wireframe and a Mermaid flow diagram (as an image)   | 2026-12-13 |
 | 025 | tools   | Google ADK beside LangGraph, chosen per request with shared metrics    | 2026-12-13 |
 | 026 | tools   | Generate with both engines and compare the saved versions in preview   | 2026-12-14 |
+| 027 | tools   | Custom tools use Tailwind and a fixed shadcn kit, compiled server-side | 2026-12-14 |

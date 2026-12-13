@@ -6,7 +6,13 @@ import { runPlanGraph } from '../agent.graph';
 import type { JsonCaller } from '../agent.graph';
 import { codeBuildUser } from '../agent.prompts';
 import { decideIntake } from '../agent.rules';
-import { STYLE_NAMES, STYLE_PRESETS, styleNamed, styleOptions } from '../agent.styles';
+import {
+  COLOUR_QUESTION_TEXT,
+  STYLE_NAMES,
+  STYLE_PRESETS,
+  styleNamed,
+  styleOptions,
+} from '../agent.styles';
 
 const codeIntake = { understood: 'a timer', fit: 'code', questions: [] };
 const planReply = {
@@ -22,9 +28,12 @@ const intakeOf = (value: unknown) => {
 };
 import { intakeSchema as codeIntakeSchema } from '../agent.schemas';
 
-const planRun = (style?: (typeof STYLE_NAMES)[number] | null) => ({
+/** The colours were already chosen, so only what these tests are about can still be asked. */
+const colourAnswer = { question: COLOUR_QUESTION_TEXT, answer: 'Gold and green' };
+
+const planRun = (style?: (typeof STYLE_NAMES)[number] | null, answered = false) => ({
   prompt: 'a timer',
-  answers: [],
+  answers: answered ? [colourAnswer] : [],
   base: null,
   codeEnabled: true,
   ...(style === undefined ? {} : { style }),
@@ -49,18 +58,18 @@ describe('a remembered style', () => {
         style,
       });
 
-    it('asks for a style when none is remembered', () => {
+    it('asks for colours and a style when none is remembered', () => {
       expect(decide(null).outcome).toMatchObject({
         status: 'questions',
-        questions: [{ id: 'style' }],
+        questions: [{ id: 'colours' }, { id: 'style' }],
       });
     });
 
-    it('never asks once a style is remembered', () => {
-      const decision = decide('Modern');
+    it('never asks for a style once one is remembered, but still asks for colours', () => {
+      const outcome = decide('Modern').outcome;
 
-      expect(decision.outcome).toBeNull();
-      expect(decision.tier).toBe('CODE');
+      expect(outcome).toMatchObject({ status: 'questions', questions: [{ id: 'colours' }] });
+      expect(outcome?.status === 'questions' && outcome.questions).toHaveLength(1);
     });
 
     describe('when the model asks about style on its own', () => {
@@ -83,11 +92,11 @@ describe('a remembered style', () => {
       it('drops that question once a style is remembered, and keeps the other questions', () => {
         expect(decideWith('Creative').outcome).toMatchObject({
           status: 'questions',
-          questions: [{ id: 'laps' }],
+          questions: [{ id: 'laps' }, { id: 'colours' }],
         });
       });
 
-      it('goes straight to the plan when the only question was about style', () => {
+      it('asks only for colours when the only question was about style', () => {
         const decision = decideIntake({
           intake: intakeOf({ ...codeIntake, questions: [ownQuestion] }),
           prompt: 'a stopwatch',
@@ -97,8 +106,7 @@ describe('a remembered style', () => {
           style: 'Creative',
         });
 
-        expect(decision.outcome).toBeNull();
-        expect(decision.tier).toBe('CODE');
+        expect(decision.outcome).toMatchObject({ questions: [{ id: 'colours' }] });
       });
 
       it('leaves the model question alone when no style is remembered', () => {
@@ -107,48 +115,51 @@ describe('a remembered style', () => {
         expect(outcome).toMatchObject({ status: 'questions' });
         expect(
           outcome?.status === 'questions' && outcome.questions.map((question) => question.id),
-        ).toEqual(['display', 'laps']);
+        ).toEqual(['display', 'laps', 'colours']);
       });
     });
   });
 
   describe('LangGraph planner', () => {
-    const run = (style?: (typeof STYLE_NAMES)[number] | null) => {
+    const run = (style?: (typeof STYLE_NAMES)[number] | null, answered = false) => {
       const queue: unknown[] = [codeIntake, planReply];
       const call: JsonCaller = () => Promise.resolve(queue.shift());
-      return runPlanGraph(call, planRun(style));
+      return runPlanGraph(call, planRun(style, answered));
     };
 
-    it('asks for a style the first time', async () => {
+    it('asks for colours and a style the first time', async () => {
       const { outcome } = await run(null);
 
-      expect(outcome).toMatchObject({ status: 'questions', questions: [{ id: 'style' }] });
+      expect(outcome).toMatchObject({
+        status: 'questions',
+        questions: [{ id: 'colours' }, { id: 'style' }],
+      });
     });
 
-    it('goes straight to the plan when a style is remembered', async () => {
-      const { outcome } = await run('Creative');
+    it('goes straight to the plan when a style is remembered and colours are chosen', async () => {
+      const { outcome } = await run('Creative', true);
 
       expect(outcome).toMatchObject({ status: 'plan', tier: 'CODE' });
     });
   });
 
   describe('ADK planner', () => {
-    const run = (style?: (typeof STYLE_NAMES)[number] | null) => {
+    const run = (style?: (typeof STYLE_NAMES)[number] | null, answered = false) => {
       const { models, seen } = fakeModels([codeIntake, planReply]);
-      return { result: new AdkEngine(models).plan(planRun(style)), seen };
+      return { result: new AdkEngine(models).plan(planRun(style, answered)), seen };
     };
 
-    it('asks for a style the first time', async () => {
+    it('asks for colours and a style the first time', async () => {
       const { result } = run(null);
 
       expect((await result).outcome).toMatchObject({
         status: 'questions',
-        questions: [{ id: 'style' }],
+        questions: [{ id: 'colours' }, { id: 'style' }],
       });
     });
 
-    it('goes straight to the plan when a style is remembered', async () => {
-      const { result, seen } = run('Creative');
+    it('goes straight to the plan when a style is remembered and colours are chosen', async () => {
+      const { result, seen } = run('Creative', true);
 
       expect((await result).outcome).toMatchObject({ status: 'plan', tier: 'CODE' });
       expect(seen).toHaveLength(2);

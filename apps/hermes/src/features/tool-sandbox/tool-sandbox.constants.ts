@@ -9,19 +9,42 @@ export const SANDBOX_TEXT = {
   reload: 'Reload tool',
 } as const;
 
-/** CSS variables copied from the app's theme into the sandbox page, so the tool follows light and dark. */
+/**
+ * CSS variables copied from the app's theme into the sandbox page, so the tool follows light and dark.
+ * This is every variable the UI kit's theme defines in `:root` (a test keeps the two in step), because
+ * the Tailwind classes and the kit's components inside the tool refer to them.
+ */
 export const THEME_VARIABLES = [
+  'radius',
   'background',
   'foreground',
   'card',
-  'muted',
-  'muted-foreground',
-  'border',
-  'input',
+  'card-foreground',
+  'popover',
+  'overlay',
+  'popover-foreground',
   'primary',
   'primary-foreground',
+  'secondary',
+  'secondary-foreground',
+  'muted',
+  'muted-foreground',
+  'accent',
+  'accent-foreground',
   'destructive',
-  'radius',
+  'destructive-foreground',
+  'success',
+  'success-foreground',
+  'warning',
+  'warning-foreground',
+  'info',
+  'info-foreground',
+  'border',
+  'input',
+  'ring',
+  'verified',
+  'brand-from',
+  'brand-to',
 ] as const;
 
 /**

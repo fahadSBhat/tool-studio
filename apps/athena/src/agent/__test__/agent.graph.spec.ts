@@ -7,7 +7,15 @@ import {
   runCodeBuildGraph,
   runPlanGraph,
 } from '../agent.graph';
-import { styleOptions } from '../agent.styles';
+import {
+  APP_COLOURS_OPTION,
+  COLOUR_QUESTION_TEXT,
+  colourOptions,
+  styleOptions,
+} from '../agent.styles';
+
+/** An answered colour question: once colours are chosen the planner goes on to the plan. */
+const colourAnswer = { question: COLOUR_QUESTION_TEXT, answer: 'Gold and green' };
 import type { PlanRun } from '../agent.graph';
 import type { JsonCaller } from '../agent.graph';
 
@@ -50,6 +58,7 @@ describe('plan graph', () => {
       prompt: 'loan calculator',
       answers: [],
       base: null,
+      codeEnabled: false,
     });
 
     expect(outcome).toMatchObject({ status: 'plan', plan: { title: 'Loan EMI calculator' } });
@@ -65,7 +74,12 @@ describe('plan graph', () => {
       },
     ]);
 
-    const { outcome } = await planRun(call, { prompt: 'loan', answers: [], base: null });
+    const { outcome } = await planRun(call, {
+      prompt: 'loan',
+      answers: [],
+      base: null,
+      codeEnabled: false,
+    });
 
     expect(outcome).toMatchObject({ status: 'questions', questions: [{ id: 'cur' }] });
     expect(calls).toHaveLength(1);
@@ -186,19 +200,71 @@ describe('plan graph', () => {
     expect(b.outcome.status).toBe('plan');
   });
 
-  it('does not ask for a style the user already named, or for a form tool', async () => {
+  it('does not ask for a style the user already named, or for a style for a form tool', async () => {
     const named = fakeModel([{ understood: 'x', fit: 'code', questions: [] }, planReply]);
     const form = fakeModel([{ understood: 'x', fit: 'spec', questions: [] }, planReply]);
 
     const a = await planRun(named.call, {
       prompt: 'a modern landing page',
-      answers: [],
+      answers: [colourAnswer],
       base: null,
     });
     const b = await planRun(form.call, { prompt: 'loan calculator', answers: [], base: null });
 
     expect(a.outcome.status).toBe('plan');
-    expect(b.outcome.status).toBe('plan');
+    // A form tool is asked for colours (choosing some makes it a code tool), never for a style.
+    expect(b.outcome.status === 'questions' && b.outcome.questions.map((q) => q.id)).toEqual([
+      'colours',
+    ]);
+  });
+
+  it('turns a form tool into a code tool when a palette is chosen, and keeps it a form for App colours', async () => {
+    const intake = { understood: 'x', fit: 'spec', questions: [] };
+    const chosen = fakeModel([intake, planReply]);
+    const kept = fakeModel([intake, planReply]);
+
+    const gold = await planRun(chosen.call, {
+      prompt: 'loan calculator',
+      answers: [{ question: COLOUR_QUESTION_TEXT, answer: 'Gold and green — gold primary' }],
+      base: null,
+    });
+    const app = await planRun(kept.call, {
+      prompt: 'loan calculator',
+      answers: [{ question: COLOUR_QUESTION_TEXT, answer: APP_COLOURS_OPTION }],
+      base: null,
+    });
+
+    expect(gold.outcome).toMatchObject({ status: 'plan', tier: 'CODE' });
+    expect(chosen.calls[1]?.system).toContain('ONE React component');
+    expect(app.outcome).toMatchObject({ status: 'plan', tier: 'SPEC' });
+    expect(kept.calls[1]?.system).toContain('What the engine can build');
+  });
+
+  it('asks for the primary and secondary colours of a new interface, together with the style', async () => {
+    const { call } = fakeModel([{ understood: 'A page', fit: 'code', questions: [] }]);
+
+    const { outcome } = await planRun(call, { prompt: 'build me a page', answers: [], base: null });
+
+    expect(outcome.status).toBe('questions');
+    if (outcome.status !== 'questions') return;
+    expect(outcome.questions.map((entry) => entry.id)).toEqual(['colours', 'style']);
+    const colours = outcome.questions.find((entry) => entry.id === 'colours');
+    expect(colours?.question).toBe(COLOUR_QUESTION_TEXT);
+    expect(colours?.options).toEqual(colourOptions());
+  });
+
+  it('asks only for colours when the style was named, and never twice', async () => {
+    const named = fakeModel([{ understood: 'x', fit: 'code', questions: [] }]);
+
+    const { outcome } = await planRun(named.call, {
+      prompt: 'a modern landing page',
+      answers: [],
+      base: null,
+    });
+
+    expect(outcome.status === 'questions' && outcome.questions.map((q) => q.id)).toEqual([
+      'colours',
+    ]);
   });
 
   it('reports a request the engine cannot build', async () => {
@@ -282,7 +348,9 @@ describe('plan graph', () => {
   it('rejects a reply that does not match the intake schema', async () => {
     const { call } = fakeModel([{ understood: 'x', fit: 'maybe' }]);
 
-    await expect(planRun(call, { prompt: 'loan', answers: [], base: null })).rejects.toThrow();
+    await expect(
+      planRun(call, { prompt: 'loan', answers: [], base: null, codeEnabled: false }),
+    ).rejects.toThrow();
   });
 });
 
@@ -383,7 +451,7 @@ describe('plan graph: code tier', () => {
 
     const { outcome } = await planRun(call, {
       prompt: 'a modern todo list',
-      answers: [],
+      answers: [colourAnswer],
       base: null,
     });
 
@@ -394,8 +462,12 @@ describe('plan graph: code tier', () => {
     const code = fakeModel([codeIntake, planReply]);
     const spec = fakeModel([{ understood: 'x', fit: 'spec', questions: [] }, planReply]);
 
-    await planRun(code.call, { prompt: 'a modern todo list', answers: [], base: null });
-    await planRun(spec.call, { prompt: 'loan', answers: [], base: null });
+    await planRun(code.call, {
+      prompt: 'a modern todo list',
+      answers: [colourAnswer],
+      base: null,
+    });
+    await planRun(spec.call, { prompt: 'loan', answers: [], base: null, codeEnabled: false });
 
     expect(code.calls[1]?.system).toContain('ONE React component');
     expect(code.calls[1]?.system).not.toContain('What the engine can build');
@@ -411,8 +483,18 @@ describe('plan graph: code tier', () => {
     ]);
     const without = fakeModel([{ understood: 'x', fit: 'spec', questions: [] }, planReply]);
 
-    const a = await planRun(withSketch.call, { prompt: 'bmi', answers: [], base: null });
-    const b = await planRun(without.call, { prompt: 'bmi', answers: [], base: null });
+    const a = await planRun(withSketch.call, {
+      prompt: 'bmi',
+      answers: [],
+      base: null,
+      codeEnabled: false,
+    });
+    const b = await planRun(without.call, {
+      prompt: 'bmi',
+      answers: [],
+      base: null,
+      codeEnabled: false,
+    });
 
     expect(a.outcome.status === 'plan' && a.outcome.plan.sketch).toBe(sketch);
     expect(b.outcome.status === 'plan' && b.outcome.plan.sketch).toBe('');
@@ -422,7 +504,12 @@ describe('plan graph: code tier', () => {
   it('keeps the spec tier for a spec request', async () => {
     const { call } = fakeModel([{ understood: 'x', fit: 'spec', questions: [] }, planReply]);
 
-    const { outcome } = await planRun(call, { prompt: 'loan', answers: [], base: null });
+    const { outcome } = await planRun(call, {
+      prompt: 'loan',
+      answers: [],
+      base: null,
+      codeEnabled: false,
+    });
 
     expect(outcome).toMatchObject({ status: 'plan', tier: 'SPEC' });
   });
@@ -619,7 +706,12 @@ describe('plan graph: one retry on an unusable reply', () => {
   it('retries once when the reply is not JSON', async () => {
     const { call, calls } = fakeModel([new AgentJsonError('not json'), clear, planReply]);
 
-    const { outcome } = await planRun(call, { prompt: 'loan', answers: [], base: null });
+    const { outcome } = await planRun(call, {
+      prompt: 'loan',
+      answers: [],
+      base: null,
+      codeEnabled: false,
+    });
 
     expect(outcome.status).toBe('plan');
     expect(calls).toHaveLength(3);
@@ -628,7 +720,12 @@ describe('plan graph: one retry on an unusable reply', () => {
   it('retries once when the reply does not fit the schema', async () => {
     const { call } = fakeModel([{ understood: 'x', fit: 'maybe' }, clear, planReply]);
 
-    const { outcome } = await planRun(call, { prompt: 'loan', answers: [], base: null });
+    const { outcome } = await planRun(call, {
+      prompt: 'loan',
+      answers: [],
+      base: null,
+      codeEnabled: false,
+    });
 
     expect(outcome.status).toBe('plan');
   });
@@ -636,18 +733,18 @@ describe('plan graph: one retry on an unusable reply', () => {
   it('gives up after the second bad reply', async () => {
     const { call, calls } = fakeModel([new AgentJsonError('a'), new AgentJsonError('b')]);
 
-    await expect(planRun(call, { prompt: 'loan', answers: [], base: null })).rejects.toBeInstanceOf(
-      AgentJsonError,
-    );
+    await expect(
+      planRun(call, { prompt: 'loan', answers: [], base: null, codeEnabled: false }),
+    ).rejects.toBeInstanceOf(AgentJsonError);
     expect(calls).toHaveLength(2);
   });
 
   it('does not retry a provider error', async () => {
     const { call, calls } = fakeModel([new Error('503 upstream'), clear]);
 
-    await expect(planRun(call, { prompt: 'loan', answers: [], base: null })).rejects.toThrow(
-      '503 upstream',
-    );
+    await expect(
+      planRun(call, { prompt: 'loan', answers: [], base: null, codeEnabled: false }),
+    ).rejects.toThrow('503 upstream');
     expect(calls).toHaveLength(1);
   });
 });

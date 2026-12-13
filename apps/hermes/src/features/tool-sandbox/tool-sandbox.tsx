@@ -26,14 +26,24 @@ const readThemeCss = () => {
   }).join('');
 };
 
-const useThemeCss = () => {
-  const [css, setCss] = useState(readThemeCss);
+const readTheme = () => ({
+  css: readThemeCss(),
+  dark: document.documentElement.classList.contains('dark'),
+});
+
+const useTheme = () => {
+  const [theme, setTheme] = useState(readTheme);
   useEffect(() => {
-    const observer = new MutationObserver(() => setCss(readThemeCss()));
+    const observer = new MutationObserver(() => {
+      const next = readTheme();
+      setTheme((current) =>
+        current.css === next.css && current.dark === next.dark ? current : next,
+      );
+    });
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     return () => observer.disconnect();
   }, []);
-  return css;
+  return theme;
 };
 
 export const ToolSandbox = ({
@@ -47,7 +57,7 @@ export const ToolSandbox = ({
 }) => {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [stopped, setStopped] = useState(false);
-  const themeCss = useThemeCss();
+  const { css: themeCss, dark } = useTheme();
   const runtime = useQuery({
     queryKey: ['tool-runtime'],
     queryFn: getRuntime,
@@ -56,8 +66,9 @@ export const ToolSandbox = ({
   const runtimeJs = runtime.data?.js;
 
   const srcDoc = useMemo(
-    () => (runtimeJs ? buildSandboxDocument({ runtime: runtimeJs, compiled, themeCss }) : null),
-    [runtimeJs, compiled, themeCss],
+    () =>
+      runtimeJs ? buildSandboxDocument({ runtime: runtimeJs, compiled, themeCss, dark }) : null,
+    [runtimeJs, compiled, themeCss, dark],
   );
 
   useEffect(() => {
