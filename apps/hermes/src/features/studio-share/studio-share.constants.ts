@@ -7,7 +7,9 @@ export const SHARE_TEXT = {
   customHint: 'minutes (max 1 year)',
   create: 'Create link',
   copy: 'Copy',
+  copying: 'Copying',
   copied: 'Copied',
+  copyFailed: 'Could not copy. Select the link and copy it by hand.',
   revoke: 'Revoke link',
   linkLabel: 'Share link',
   active: 'Link is live',
@@ -21,6 +23,10 @@ export const EXPIRY_OPTIONS = [
   { value: '10080', label: '7 days' },
   { value: 'custom', label: 'Custom' },
 ] as const;
+
+/** How long the "Copying" state shows at least, and how long "Copied" stays. */
+export const MIN_COPY_MS = 400;
+export const COPIED_MS = 1500;
 
 export const MAX_EXPIRY_MINUTES = 525600;
 export const TOKEN_LENGTH = 24;
