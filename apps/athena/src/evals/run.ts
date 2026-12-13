@@ -217,14 +217,12 @@ async function main() {
   mkdirSync(dir, { recursive: true });
   const modelsText = `planner ${models.fast}, builder ${models.strong}${judgeCall ? `, judge ${judgeModel}` : ''}`;
 
-  // Engines run one after the other so their rate limits and timings do not interfere.
   const runs: EngineRun[] = [];
   for (const id of engineIds) {
     const run = await runEngine(id, envs.ai.apiKey, models, cases, concurrency, judgeCall);
     const summary = summarize(run, tagsById);
     runs.push({ engine: id, results: run, summary });
     const markdown = renderMarkdown(summary, { date: date.slice(0, 10), models: modelsText });
-    // One engine keeps the original file names; with several, each file is named for its engine.
     const name = engineIds.length === 1 && id === 'langgraph' ? stamp : `${stamp}-${id}`;
     writeFileSync(
       join(dir, `${name}.json`),

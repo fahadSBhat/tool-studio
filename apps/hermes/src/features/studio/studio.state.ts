@@ -2,7 +2,6 @@ import type { Comparison, Engine, StudioAction, StudioState } from '@/types/stud
 
 import { ENGINE_LABELS } from './studio.utility';
 
-/** "Google ADK could not build it: <why>", one line per engine that failed. */
 const failureText = (failed: Partial<Record<Engine, string>>) =>
   (Object.keys(failed) as Engine[])
     .map((engine) => `${ENGINE_LABELS[engine]} could not build it: ${failed[engine]}`)
@@ -98,7 +97,6 @@ export const studioReducer = (state: StudioState, action: StudioAction): StudioS
     case 'compared': {
       const last = action.versions.at(-1);
       if (!last) {
-        // Nothing was built: show why, and stay where we were.
         return { ...state, flow: null, error: failureText(action.failed), view: 'chat' };
       }
       const byEngine: Comparison['versions'] = {};
@@ -109,11 +107,9 @@ export const studioReducer = (state: StudioState, action: StudioAction): StudioS
       return {
         ...state,
         toolId: action.toolId,
-        // One engine failing is not the end: keep the other's result and say what happened.
         error: Object.keys(action.failed).length > 0 ? failureText(action.failed) : null,
         versions: [...state.versions, ...action.versions],
         current: last.number,
-        // With only one result there is nothing to put side by side.
         compare:
           engines.length > 1 ? { versions: byEngine, failed: action.failed, view: 'both' } : null,
         flow: null,
@@ -131,7 +127,6 @@ export const studioReducer = (state: StudioState, action: StudioAction): StudioS
     case 'cancel':
       return { ...state, flow: null };
     case 'preview':
-      // Looking at one particular version leaves the side-by-side view.
       return { ...state, current: action.number, compare: null, view: 'preview' };
     case 'reset':
       return {
@@ -148,10 +143,8 @@ export const studioReducer = (state: StudioState, action: StudioAction): StudioS
     case 'reviewPlan':
       return { ...state, reviewPlan: action.value };
     case 'style':
-      // Allowed at any time, even mid-flow: picking a style when asked is how it gets remembered.
       return { ...state, style: action.style };
     case 'engine':
-      // One flow uses one engine from plan to build, so the choice is locked while a flow runs.
       return state.flow ? state : { ...state, engine: action.engine };
     default:
       return state;

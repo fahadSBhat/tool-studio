@@ -227,10 +227,6 @@ ${DESIGN_RULES}
 
 Respond with ONLY JSON: {"manifest": { ... }, "source": "<the complete TSX file as a string>"}`;
 
-/**
- * The style to build in: one chosen in this request, else the one the studio remembered, else the first
- * preset. Changing an existing tool keeps its design unless a style was chosen in this request.
- */
 const styleLine = (answers: Answer[], base: Base | null, remembered: string | null | undefined) => {
   const chosen = pickedStyle(answers);
   if (base?.tier === 'CODE') return chosen ? `Visual style to follow: ${chosen.guidance}` : '';
@@ -238,11 +234,6 @@ const styleLine = (answers: Answer[], base: Base | null, remembered: string | nu
   return `Visual style to follow: ${style.guidance}`;
 };
 
-/**
- * The colours the person chose. They are the tool's palette: the primary colour is the main accent
- * (primary buttons, headings, key results) and the secondary colour supports it (highlights, badges,
- * borders, secondary actions).
- */
 const colourLine = (answers: Answer[]) => {
   const colours = pickedColours(answers);
   return colours
@@ -255,7 +246,6 @@ export const codeBuildUser = (
   answers: Answer[],
   plan: Plan | null,
   base: Base | null,
-  /** The style the user set once and the studio remembered. */
   style?: string | null,
 ) =>
   [

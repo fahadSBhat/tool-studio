@@ -14,7 +14,6 @@ import type { AdkRun } from './adk.runner';
 
 const LLM_AGENTS = [AGENT.intake, AGENT.planner, AGENT.specDrafter, AGENT.codeDrafter] as const;
 
-/** The planner and builders on Google ADK. Same prompts, models and checks as the LangGraph engine. */
 export class AdkEngine implements AgentEngine {
   constructor(
     private readonly models: ModelFactory,

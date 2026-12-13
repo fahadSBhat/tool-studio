@@ -16,18 +16,11 @@ import { AGENT, STATE } from './adk.constants';
 type State = Readonly<Record<string, unknown>>;
 
 export type StepResult = {
-  /** Written to session state. */
   delta: Record<string, unknown>;
-  /** Ends the surrounding LoopAgent. */
   escalate?: boolean;
-  /** Short text for the run trace. */
   note: string;
 };
 
-/**
- * An agent that makes no model call. Everything the framework adds to an LLM agent (history, tools,
- * routing) is skipped: it reads session state, decides, and writes state back through one event.
- */
 export abstract class StepAgent extends BaseAgent {
   protected abstract step(state: State): Promise<StepResult> | StepResult;
 
@@ -53,7 +46,6 @@ const rawText = (state: State, key: string): string => {
   return typeof value === 'string' ? value : '';
 };
 
-/** A reply that is not a JSON object becomes `null`, which the checks report and a repair can fix. */
 export const parseDraft = (text: string): unknown => {
   try {
     return parseJsonReply(text);
@@ -69,7 +61,6 @@ const E_DRAFT_UNREADABLE: Issue = {
   message: 'Reply with a JSON object.',
 };
 
-/** Parses the intake reply. Failing leaves the loop to ask the model once more, like `callParsed`. */
 export class IntakeParser extends StepAgent {
   protected step(state: State): StepResult {
     try {
@@ -81,11 +72,9 @@ export class IntakeParser extends StepAgent {
   }
 }
 
-/** The deterministic rules from `decideIntake`: questions, unsupported, or carry on to the planner. */
 export class PlanGate extends StepAgent {
   protected step(state: State): StepResult {
     const intakeResult = intakeSchema.safeParse(state[STATE.intake]);
-    // Two unusable replies in a row: stop the run, the engine reports a bad answer from the model.
     if (!intakeResult.success) {
       return { delta: { [STATE.parseFailed]: true }, note: 'gate: no usable intake' };
     }
@@ -107,7 +96,6 @@ export class PlanGate extends StepAgent {
   }
 }
 
-/** Parses the plan card and turns it into the final outcome. */
 export class PlanParser extends StepAgent {
   protected step(state: State): StepResult {
     const parsed = (() => {
@@ -132,7 +120,6 @@ export class PlanParser extends StepAgent {
   }
 }
 
-/** Runs the daedalus verifier on the spec draft. The model never decides what is accepted. */
 export class SpecVerifier extends StepAgent {
   protected step(state: State): StepResult {
     const draft = parseDraft(rawText(state, STATE.draftRaw));
@@ -151,7 +138,6 @@ export class SpecVerifier extends StepAgent {
   }
 }
 
-/** Runs the manifest, scan and compile checks on the code draft. */
 export class CodeChecker extends StepAgent {
   constructor(
     config: ConstructorParameters<typeof BaseAgent>[0],

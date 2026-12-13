@@ -12,7 +12,6 @@ const num = (value: number | null, digits = 2) => (value === null ? NONE : value
 const secs = (value: number | null) => (value === null ? NONE : `${(value / 1000).toFixed(1)}s`);
 const count = (value: number) => value.toLocaleString('en-US');
 
-/** What planning and building cost across the cases that report usage. */
 export const usageOf = (results: CaseResult[]) => {
   const measured = results.filter((result) => result.usage);
   const sum = (pick: (usage: NonNullable<CaseResult['usage']>) => number) =>
@@ -28,7 +27,6 @@ export const usageOf = (results: CaseResult[]) => {
   };
 };
 
-/** Cases where the engines did something different, which is where to look for framework effects. */
 export const disagreements = (a: EngineRun, b: EngineRun): string[] => {
   const byId = new Map(b.results.map((result) => [result.id, result]));
   const lines: string[] = [];

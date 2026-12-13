@@ -30,7 +30,6 @@ const read = <T>(context: Reader, key: string): T | undefined => context.state.g
 
 const issuesOf = (context: Reader): Issue[] => read<Issue[]>(context, STATE.issues) ?? [];
 
-/** A model call: its system prompt, and the single user message it is sent. */
 type Prompt = { system: string; user: string };
 
 type DraftPrompt = (context: Reader) => Prompt;
@@ -40,12 +39,6 @@ export type AgentDeps = {
   compile?: (source: string) => Promise<CompileResult>;
 };
 
-/**
- * One LLM step. ADK would normally replay the whole conversation, add framework text and fill `{key}`
- * placeholders in the instruction. Prompts here are full of JSON braces and are built fresh for every
- * call, like the LangGraph nodes, so the system prompt comes from a provider function (not templated)
- * and the user message is set just before the call. The reply is kept as text in `outputKey`.
- */
 const llmStep = (
   deps: AgentDeps,
   options: { name: string; tier: ModelTier; outputKey: string; prompt: DraftPrompt },
@@ -64,10 +57,6 @@ const llmStep = (
     disallowTransferToParent: true,
     disallowTransferToPeers: true,
   });
-
-// ---------------------------------------------------------------------------
-// Plan pipeline: intake (retry once on a bad reply) -> gate -> plan (retry once)
-// ---------------------------------------------------------------------------
 
 const intakePrompt: DraftPrompt = (context) => ({
   system: intakeSystem(read<boolean>(context, STATE.codeEnabled) === true),
@@ -88,7 +77,6 @@ const planPrompt: DraftPrompt = (context) => ({
   ),
 });
 
-/** The planner stops early when the gate already settled the outcome or the intake was unusable. */
 const skipPlanner = (context: Context) =>
   read(context, STATE.outcome) || read(context, STATE.parseFailed)
     ? { role: 'model', parts: [{ text: 'plan: skipped' }] }
@@ -129,10 +117,6 @@ export const createPlanPipeline = (deps: AgentDeps): BaseAgent =>
     ],
   });
 
-// ---------------------------------------------------------------------------
-// Spec build: draft -> verify, looping while the verifier reports issues
-// ---------------------------------------------------------------------------
-
 const specPrompt: DraftPrompt = (context) => {
   const issues = issuesOf(context);
   if (issues.length > 0) {
@@ -166,10 +150,6 @@ export const createSpecBuildLoop = (deps: AgentDeps): BaseAgent =>
       new SpecVerifier({ name: AGENT.specVerifier }),
     ],
   });
-
-// ---------------------------------------------------------------------------
-// Code build: draft -> check (manifest, scan, compile), looping on issues
-// ---------------------------------------------------------------------------
 
 const codePrompt: DraftPrompt = (context) => {
   const issues = issuesOf(context);

@@ -1,13 +1,3 @@
-/**
- * What a custom tool may import besides React: a small, fixed part of the app's own UI kit (shadcn
- * components), a class helper, and some icons. The safety scan, the compiler, the sandbox runtime and the
- * builder's prompt all read this one list, so they cannot disagree about what is available.
- *
- * Generated code imports these like any shadcn project does, for example
- * `import { Button } from '@/components/ui/button'`. Nothing else can be imported.
- */
-
-/** Component modules, by file name, with the names each one may import. */
 export const UI_COMPONENTS = {
   button: ['Button', 'buttonVariants'],
   input: ['Input'],
@@ -65,10 +55,8 @@ export const UI_COMPONENTS = {
 
 export type UiComponentModule = keyof typeof UI_COMPONENTS;
 
-/** The helper that joins class names, imported as `import { cn } from '@/lib/utils'`. */
 export const UI_UTILS = ['cn'] as const;
 
-/** Icons from lucide-react. A fixed list keeps the runtime small; importing any other name is refused. */
 export const UI_ICONS = [
   'Plus',
   'Minus',
@@ -174,11 +162,6 @@ export const UI_ICONS = [
   'Leaf',
 ] as const;
 
-/**
- * A tool takes its colours from two of Tailwind's colour families. It names them once, on its outermost
- * element: `data-palette="amber emerald"`. The compiler then re-themes the whole page for them (see
- * `paletteCss`), so every UI kit component and every theme class (`bg-primary`, `bg-card`, ...) follows.
- */
 export const PALETTE_COLOURS = [
   'red',
   'orange',
@@ -209,12 +192,10 @@ export type PaletteColour = (typeof PALETTE_COLOURS)[number];
 export const isPaletteColour = (value: string): value is PaletteColour =>
   (PALETTE_COLOURS as readonly string[]).includes(value);
 
-/** Finds `data-palette="a b"` in a tool's source. */
 export const PALETTE_ATTRIBUTE = /\bdata-palette\s*=\s*["']([^"']*)["']/;
 
 export type Palette = { primary: PaletteColour; secondary: PaletteColour };
 
-/** The palette a tool's source asks for, or null when it names none or names a colour that does not exist. */
 export const paletteOf = (source: string): Palette | null => {
   const [primary = '', secondary = primary, ...rest] =
     PALETTE_ATTRIBUTE.exec(source)?.[1]?.trim().split(/\s+/) ?? [];
@@ -222,11 +203,6 @@ export const paletteOf = (source: string): Palette | null => {
   return isPaletteColour(primary) && isPaletteColour(secondary) ? { primary, secondary } : null;
 };
 
-/**
- * The theme variables for a palette, for light and for dark mode. Shades are fixed so text stays readable:
- * the page is the primary colour's lightest tint (or the secondary's darkest shade in dark mode), cards are a
- * step away from it, and buttons take the primary colour with a contrasting label.
- */
 const shades = (p: string, s: string) => {
   const c = (name: string, shade: number) => `var(--color-${name}-${shade})`;
   return {
@@ -276,11 +252,6 @@ const declarations = (values: Record<string, string>) =>
     .map(([name, value]) => `--${name}:${value}`)
     .join(';');
 
-/**
- * CSS that re-themes the page for a palette. It is set on the element that carries `data-palette` and on the
- * page root, because menus and dialogs are drawn in a portal on the body, outside that element, and the
- * page behind a tool should match it.
- */
 export const paletteCss = ({ primary, secondary }: Palette): string => {
   const { light, dark } = shades(primary, secondary);
   const writtenAs = [`${primary} ${secondary}`, ...(primary === secondary ? [primary] : [])];
@@ -298,7 +269,6 @@ export const UI_IMPORT = {
   react: 'react',
 } as const;
 
-/** Where an import path leads, or null when a tool may not import it. */
 export type UiImportTarget =
   | { kind: 'react' }
   | { kind: 'icons'; names: readonly string[] }
@@ -318,10 +288,8 @@ export const resolveUiImport = (path: string): UiImportTarget | null => {
   return null;
 };
 
-/** The colour names a tool may use in `data-palette`, written out for the builder's prompt. */
 export const paletteGuide = (): string => PALETTE_COLOURS.join(', ');
 
-/** The imports a tool may use, written out for the builder's prompt. */
 export const uiKitGuide = (): string =>
   [
     ...Object.entries(UI_COMPONENTS).map(

@@ -129,7 +129,6 @@ export type PlanRun = {
   answers: Answer[];
   base: Base | null;
   codeEnabled: boolean;
-  /** The style the user set once and the studio remembered; with one, the planner never asks for it. */
   style?: StyleName | null;
 };
 
@@ -355,7 +354,6 @@ export type CodeBuildRun = {
   answers: Answer[];
   plan: Plan | null;
   base: Base | null;
-  /** The style the user set once and the studio remembered. */
   style?: StyleName | null;
 };
 

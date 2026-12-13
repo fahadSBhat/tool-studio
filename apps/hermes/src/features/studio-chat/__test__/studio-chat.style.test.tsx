@@ -3,7 +3,6 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { StylePicker } from '../studio-chat.components';
 
-// Radix selects measure and observe elements, which jsdom does not implement.
 beforeAll(() => {
   globalThis.ResizeObserver ??= class {
     observe() {}

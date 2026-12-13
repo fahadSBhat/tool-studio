@@ -23,12 +23,10 @@ const planReply = {
 };
 
 const intakeOf = (value: unknown) => {
-  // Parsed the same way both engines do, through the planner's own schema.
   return codeIntakeSchema.parse(value);
 };
 import { intakeSchema as codeIntakeSchema } from '../agent.schemas';
 
-/** The colours were already chosen, so only what these tests are about can still be asked. */
 const colourAnswer = { question: COLOUR_QUESTION_TEXT, answer: 'Gold and green' };
 
 const planRun = (style?: (typeof STYLE_NAMES)[number] | null, answered = false) => ({

@@ -103,7 +103,6 @@ const ALLOWED_IMPORTS_TEXT =
 const STATIC_IMPORT = /\b(import|export)\s+(?:type\s+)?([^'";]*?)\s*from\s*['"]([^'"]+)['"]/g;
 const BARE_IMPORT = /\bimport\s*['"]([^'"]+)['"]/g;
 
-/** `{ A, B as C, type D }` to ['A', 'B', 'D']: the names asked for, not what they are called locally. */
 const namedImports = (clause: string): string[] => {
   const braces = /\{([^}]*)\}/.exec(clause)?.[1];
   if (!braces) return [];
@@ -130,11 +129,6 @@ const closeNames = (name: string, names: readonly string[]): string[] => {
     .slice(0, 6);
 };
 
-/**
- * Theme colours that are backgrounds, not text. `bg-secondary` and `border-border` are fine, but `text-secondary`
- * is the same colour as a panel, so the words vanish into it (seen in testing: a dark green title on a dark
- * green card). The lookahead keeps real text colours such as `text-muted-foreground` and `text-primary` legal.
- */
 const SURFACE_AS_TEXT =
   /(?:^|[\s"'`:])text-(secondary|accent|muted|card|popover|background|border|input|ring)(?![\w-])/;
 
@@ -151,7 +145,6 @@ const scanSurfaceText = (source: string): Issue[] => {
   ];
 };
 
-/** A `data-palette` that names a colour family Tailwind does not have would do nothing, so it is an error. */
 const scanPalette = (source: string): Issue[] => {
   const written = PALETTE_ATTRIBUTE.exec(source)?.[1];
   if (written === undefined || paletteOf(source)) return [];
@@ -164,7 +157,6 @@ const scanPalette = (source: string): Issue[] => {
   ];
 };
 
-/** Checks every static import against the allowed UI kit, with feedback precise enough to repair from. */
 const scanImports = (source: string): Issue[] => {
   const issues: Issue[] = [];
   const seen = new Set<string>();

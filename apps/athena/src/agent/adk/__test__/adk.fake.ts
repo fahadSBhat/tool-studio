@@ -4,12 +4,9 @@ import type { ModelTier } from '../../agent.constants';
 import { MeteredLlm } from '../adk.model';
 import type { ModelFactory } from '../adk.model';
 
-/** What the fake model was asked, for assertions. */
 export type Seen = {
   tier: ModelTier;
-  /** The prompt as the agent defined it. */
   system: string;
-  /** Text ADK adds in front of every system prompt. */
   frameworkText: string;
   contents: string[];
   config: LlmRequest['config'];
@@ -23,7 +20,6 @@ const textOf = (value: unknown): string => {
   return parts?.map((part) => part.text ?? '').join('') ?? '';
 };
 
-/** Replies come from a queue; a string is sent as is, anything else as JSON, an Error is thrown. */
 class FakeLlm extends BaseLlm {
   constructor(
     private readonly tier: ModelTier,
@@ -58,7 +54,6 @@ class FakeLlm extends BaseLlm {
   }
 }
 
-/** ADK models that answer from a queue, with the same timeout and counting as the real ones. */
 export const fakeModels = (replies: unknown[]) => {
   const seen: Seen[] = [];
   const queue = [...replies];

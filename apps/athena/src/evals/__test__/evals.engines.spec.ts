@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { PRODUCTION_RETRY_DELAYS_MS, RetryingLlm } from '../../agent/adk/adk.model';
 import { parseEngines, withRetry } from '../evals.engines';
 
-/** A model whose successive calls behave as scripted: an Error is thrown, anything else is the reply. */
 class ScriptedLlm extends BaseLlm {
   calls = 0;
 

@@ -27,7 +27,6 @@ export const toolVersionSchema = z.discriminatedUnion('kind', [
     manifest: codeManifestSchema,
   }),
 ]);
-/** What one agent run cost. Both engines report it in this shape. */
 export const runMetricsSchema = z.object({
   engine: z.enum(['langgraph', 'adk']),
   durationMs: z.number(),
@@ -37,17 +36,12 @@ export const runMetricsSchema = z.object({
   repairs: z.number(),
 });
 
-/**
- * Create, refine and restore all answer with the tool and the version they just made. Create and
- * refine also report what the build cost; a restore runs no agent, so it has no metrics.
- */
 export const toolWithVersionSchema = z.object({
   tool: toolSchema,
   version: toolVersionSchema,
   metrics: runMetricsSchema.optional(),
 });
 
-/** One engine's part of a comparison: the version it saved, or why it could not build. */
 export const comparisonResultSchema = z.object({
   engine: z.enum(['langgraph', 'adk']),
   version: toolVersionSchema.nullish(),
@@ -55,7 +49,6 @@ export const comparisonResultSchema = z.object({
   error: z.string().optional(),
 });
 
-/** Comparing builds the same request with both engines and saves each result as a version. */
 export const compareResponseSchema = z.object({
   tool: toolSchema,
   results: z.array(comparisonResultSchema),

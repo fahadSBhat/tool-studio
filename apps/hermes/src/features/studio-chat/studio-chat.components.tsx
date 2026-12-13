@@ -327,7 +327,6 @@ export const QuestionsCard = ({
   );
 };
 
-/** One muted line with what a run cost, so two engines can be compared on the same request. */
 const MetricsLine = ({ label, metrics }: { label: string; metrics?: RunMetrics }) =>
   metrics ? (
     <p className="text-muted-foreground mt-2 text-xs">{`${label}: ${formatMetrics(metrics)}`}</p>
@@ -344,7 +343,6 @@ export const PlanCard = ({
   plan: Plan;
   tier?: Tier;
   metrics?: RunMetrics;
-  /** Building will use both engines, so the button says so. */
   compare?: boolean;
   onBuild: () => void;
   onCancel: () => void;
@@ -473,10 +471,6 @@ export const ChatHero = ({ onPick }: { onPick: (text: string) => void }) => (
 
 const ASK = 'ask';
 
-/**
- * The visual style for new custom tools. Pick one and the planner stops asking; "Ask me" goes back to being
- * asked. Choosing a style when the planner asks has the same effect.
- */
 export const StylePicker = ({
   style,
   onStyle,
@@ -529,7 +523,6 @@ export const Composer = ({
   value: string;
   onChange: (value: string) => void;
   onSubmit: () => void;
-  /** Build the same request with both engines and compare the results. */
   onSubmitBoth: () => void;
   disabled: boolean;
   busy: boolean;

@@ -51,7 +51,6 @@ export class ToolController {
     return this.toolService.plan(request.user, body);
   }
 
-  /** Builds a new tool with both engines from the same plan and saves each result as a version. */
   @Post('compare')
   compare(
     @Req() request: FastifyRequest,
@@ -76,13 +75,6 @@ export class ToolController {
     return this.toolService.list(request.user, query);
   }
 
-  /**
-   * React and the UI kit for the sandbox page, bundled once. Declared before :id so it is not read as an id.
-   *
-   * It is checked on every load (an ETag from the bundle's hash, answered with 304 when nothing changed)
-   * instead of cached for an hour: tools are compiled against exactly this bundle, so a browser holding
-   * an older one would run a new tool without the parts it imports and show "could not start".
-   */
   @Get('runtime')
   async runtime(
     @Req() request: FastifyRequest,
@@ -130,7 +122,6 @@ export class ToolController {
     return this.toolService.refine(request.user, id, body);
   }
 
-  /** The same comparison for a change: both engines start from the tool's latest version. */
   @Post(':id/compare')
   compareRefine(
     @Req() request: FastifyRequest,

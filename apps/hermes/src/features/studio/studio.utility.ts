@@ -55,10 +55,6 @@ export const versionFromApi = ({ version, metrics }: ToolWithVersion): Version =
   };
 };
 
-/**
- * Turns a comparison answer into what the studio keeps: the versions each engine saved, in the order
- * they were saved, and the reason for any engine that could not build it.
- */
 export const comparisonFromApi = ({
   tool,
   results,
@@ -71,7 +67,6 @@ export const comparisonFromApi = ({
         versionFromApi({
           tool,
           version: result.version,
-          // A saved version always knows which engine built it, even if the cost was not sent.
           metrics: result.metrics ?? undefined,
         }),
       );
@@ -85,7 +80,6 @@ export const comparisonFromApi = ({
 const isStyleName = (value: unknown): value is StyleName =>
   typeof value === 'string' && (STYLE_NAMES as readonly string[]).includes(value);
 
-/** The style remembered in this browser, or null. Storage can be blocked, so this never throws. */
 export const readStoredStyle = (): StyleName | null => {
   try {
     const value = window.localStorage.getItem(STYLE_STORAGE_KEY);
@@ -104,10 +98,6 @@ export const writeStoredStyle = (style: StyleName | null) => {
   }
 };
 
-/**
- * The style the user picked when the planner asked, found in their answers: the option text starts with
- * the style's name ("Modern — clean and calm, ..."). Null when none of the answers is a style.
- */
 export const styleFromAnswers = (answers: Answer[]): StyleName | null => {
   for (const entry of answers) {
     if (!/style|look|feel/i.test(entry.question)) continue;
@@ -126,7 +116,6 @@ export const ENGINE_LABELS: Record<Engine, string> = {
 const compactCount = (value: number) =>
   value >= 1000 ? `${(value / 1000).toFixed(1)}k` : String(value);
 
-/** One line that lets two runs be compared: engine, time, model calls, tokens, repairs. */
 export const formatMetrics = (metrics: RunMetrics): string => {
   const tokens = metrics.inputTokens + metrics.outputTokens;
   return [

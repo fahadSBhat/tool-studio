@@ -20,7 +20,6 @@ const VIEWS: { value: CompareView; label: string }[] = [
   { value: 'both', label: PREVIEW_TEXT.sideBySide },
 ];
 
-/** The tool itself, drawn the way the single preview draws it. */
 const VersionFrame = ({ version, toolId }: { version: Version; toolId: string | null }) =>
   version.kind === 'SPEC' ? (
     <ToolRenderer key={version.number} spec={version.spec} toolId={toolId} />
@@ -91,10 +90,6 @@ const Pane = ({
   </section>
 );
 
-/**
- * The two engines' results for one request. The switch shows either engine's result on its own, or both
- * next to each other. Each engine's version is a saved version, so nothing here is lost when you leave.
- */
 export const ComparePreview = ({
   compare,
   versions,

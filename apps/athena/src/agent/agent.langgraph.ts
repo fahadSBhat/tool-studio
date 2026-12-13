@@ -11,11 +11,9 @@ import { runBuildGraph, runCodeBuildGraph, runPlanGraph } from './agent.graph';
 import type { BuildRun, CodeBuildRun, JsonCaller, PlanRun } from './agent.graph';
 import type { UsageListener } from './agent.model';
 
-/** The planner and builders on LangGraph: the existing graphs, reporting the same metrics as ADK. */
 export class LangGraphEngine implements AgentEngine {
   constructor(private readonly makeCaller: (onUsage: UsageListener) => Promise<JsonCaller>) {}
 
-  /** A model caller that counts its calls and tokens into `usage`. */
   private async measured() {
     const usage: Usage = emptyUsage();
     const caller = await this.makeCaller(({ input, output }) => {
