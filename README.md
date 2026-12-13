@@ -4,6 +4,15 @@ Describe a small tool in plain English and get a working one: calculators, plann
 
 > **Status: early.** Authentication, the studio, tool creation with two interchangeable agent engines, and sandboxed custom tools are built and tested. Public sharing is still a demo, and agent progress is shown by time rather than streamed. A Gemini key is needed to create tools (see [AI setup](#ai-setup)).
 
+## Compare LangGraph and Google ADK
+
+Tool Studio runs the same planner and builders on two agent frameworks, **LangGraph** and **Google ADK**, so you can see how they differ on your own requests. Both use the same prompts, Gemini models and safety checks; only the framework changes.
+
+- **In the studio**: pick an engine with the toggle in the composer, or choose **Generate with both**. One request is built on both engines in parallel from the same plan, each result is saved as a version, and the preview switches between LangGraph, Google ADK and a side-by-side view. Time, model calls, tokens and repairs are shown beside each result.
+- **From the command line**: `pnpm --filter @studio/athena eval -- --engine=both` runs all 23 eval cases on each engine with the same judge and writes a side-by-side comparison report.
+
+See [Comparing the engines](#comparing-the-engines) for the full commands and [decision 025](docs/decisions/tool-creation.md) for how the two engines are kept equivalent.
+
 ## How it works
 
 1. **You describe a tool.** The planner (a fast Gemini model) decides what kind of tool it is, asks short questions only when they change what gets built, and keeps asking until the request is clear or you tell it to build as it is. Messages that are not tool requests, like a greeting, get a plain reply. Tools with their own interface also get a visual style choice.
