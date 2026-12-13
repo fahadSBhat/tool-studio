@@ -4,9 +4,16 @@ import { useEffect, useReducer } from 'react';
 
 import type { Answer } from '@/types/studio';
 
-import { createTool, planTool, refineTool, restoreVersion } from './studio.services';
+import {
+  compareRefine,
+  compareTool,
+  createTool,
+  planTool,
+  refineTool,
+  restoreVersion,
+} from './studio.services';
 import { initialStudioState, studioReducer } from './studio.state';
-import { errorText, versionFromApi } from './studio.utility';
+import { comparisonFromApi, errorText, versionFromApi } from './studio.utility';
 
 export const useStudioFlow = () => {
   const [state, dispatch] = useReducer(studioReducer, initialStudioState);
@@ -57,26 +64,36 @@ export const useStudioFlow = () => {
 
   const plan = state.flow?.plan;
   const tier = state.flow?.tier ?? 'SPEC';
+  const compare = state.flow?.compare === true;
   useEffect(() => {
     if (stage !== 'building' || !prompt) return;
     let cancelled = false;
     const given = answers ?? [];
-    const run = toolId
-      ? refineTool(toolId, prompt, given, plan, tier, engine)
-      : createTool(prompt, given, plan, tier, engine);
-    run
-      .then((result) => {
-        if (cancelled) return;
-        dispatch({ type: 'built', version: versionFromApi(result), toolId: result.tool.id });
-      })
-      .catch((error: unknown) => {
-        if (cancelled) return;
-        dispatch({ type: 'failed', message: errorText(error) });
-      });
+    const run = compare
+      ? // Both engines build from this one approved plan, so the results are comparable.
+        (toolId
+          ? compareRefine(toolId, prompt, given, plan, tier)
+          : compareTool(prompt, given, plan, tier)
+        ).then((result) => {
+          if (cancelled) return;
+          const { versions, failed } = comparisonFromApi(result);
+          dispatch({ type: 'compared', toolId: result.tool.id, versions, failed });
+        })
+      : (toolId
+          ? refineTool(toolId, prompt, given, plan, tier, engine)
+          : createTool(prompt, given, plan, tier, engine)
+        ).then((result) => {
+          if (cancelled) return;
+          dispatch({ type: 'built', version: versionFromApi(result), toolId: result.tool.id });
+        });
+    run.catch((error: unknown) => {
+      if (cancelled) return;
+      dispatch({ type: 'failed', message: errorText(error) });
+    });
     return () => {
       cancelled = true;
     };
-  }, [stage, prompt, answers, plan, tier, toolId, engine]);
+  }, [stage, prompt, answers, plan, tier, toolId, engine, compare]);
 
   const answer = (entries: Answer[]) => dispatch({ type: 'answered', answers: entries });
 
@@ -89,5 +106,15 @@ export const useStudioFlow = () => {
       .catch((error: unknown) => dispatch({ type: 'failed', message: errorText(error) }));
   };
 
-  return { state, dispatch, answer, restore };
+  /**
+   * Keeps one engine's result from a comparison. The newest version is already the tool's current one, so
+   * keeping it just ends the comparison; keeping the older one copies it forward as the new latest.
+   */
+  const keep = (number: number) => {
+    const latest = Math.max(...state.versions.map((version) => version.number));
+    if (number === latest) dispatch({ type: 'closeCompare' });
+    else restore(number);
+  };
+
+  return { state, dispatch, answer, restore, keep };
 };

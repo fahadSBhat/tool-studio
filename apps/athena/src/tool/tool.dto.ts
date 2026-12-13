@@ -34,6 +34,10 @@ export const buildToolSchema = z.strictObject({
 });
 export type BuildToolDto = z.output<typeof buildToolSchema>;
 
+/** The same request as a build, without an engine: a comparison builds it with every engine. */
+export const compareToolSchema = buildToolSchema.omit({ engine: true });
+export type CompareToolDto = z.output<typeof compareToolSchema>;
+
 export const renameToolSchema = z.strictObject({
   title: z.string().trim().min(1).max(120),
 });

@@ -1,9 +1,15 @@
 import { EXAMPLE_SPECS } from '@studio/daedalus';
 import { describe, expect, it } from 'vitest';
 
-import { toolWithVersionSchema } from '@/schemas/tool';
+import { compareResponseSchema, toolWithVersionSchema } from '@/schemas/tool';
 
-import { errorText, formatMetrics, planFromSpec, versionFromApi } from '../studio.utility';
+import {
+  comparisonFromApi,
+  errorText,
+  formatMetrics,
+  planFromSpec,
+  versionFromApi,
+} from '../studio.utility';
 
 const spec = EXAMPLE_SPECS[0]!.spec;
 
@@ -74,6 +80,61 @@ describe('studio utility', () => {
     expect(() =>
       toolWithVersionSchema.parse({ ...apiResult(null), metrics: { engine: 'crew' } }),
     ).toThrow();
+  });
+
+  describe('comparisonFromApi', () => {
+    const metrics = (engine: 'langgraph' | 'adk') => ({
+      engine,
+      durationMs: 1200,
+      llmCalls: 1,
+      inputTokens: 10,
+      outputTokens: 5,
+      repairs: 0,
+    });
+    const tool = { id: 't1', title: spec.title, latestVersion: 2, storeMode: 'manual' };
+    const savedVersion = (number: number) => ({
+      kind: 'SPEC' as const,
+      number,
+      prompt: 'loan emi calculator',
+      spec,
+      changeSummary: null,
+      restoredFrom: null,
+      createdAt: '2026-12-13T10:00:00.000Z',
+    });
+    const parse = (results: unknown[]) => compareResponseSchema.parse({ tool, results });
+
+    it('turns each saved result into a version that knows which engine built it', () => {
+      const { versions, failed } = comparisonFromApi(
+        parse([
+          { engine: 'langgraph', version: savedVersion(1), metrics: metrics('langgraph') },
+          { engine: 'adk', version: savedVersion(2), metrics: metrics('adk') },
+        ]),
+      );
+
+      expect(versions.map((version) => [version.number, version.metrics?.engine])).toEqual([
+        [1, 'langgraph'],
+        [2, 'adk'],
+      ]);
+      expect(failed).toEqual({});
+    });
+
+    it('reports an engine that failed, and still returns the one that worked', () => {
+      const { versions, failed } = comparisonFromApi(
+        parse([
+          { engine: 'langgraph', version: savedVersion(1), metrics: metrics('langgraph') },
+          { engine: 'adk', error: 'The assistant is not available right now.', metrics: null },
+        ]),
+      );
+
+      expect(versions).toHaveLength(1);
+      expect(failed).toEqual({ adk: 'The assistant is not available right now.' });
+    });
+
+    it('gives a reason even when the server sent none', () => {
+      const { failed } = comparisonFromApi(parse([{ engine: 'adk' }]));
+
+      expect(failed.adk).toBe('It could not be built.');
+    });
   });
 
   describe('formatMetrics', () => {

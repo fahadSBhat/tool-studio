@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import {
+  compareResponseSchema,
   planOutcomeSchema,
   runtimeSchema,
   toolRecordListSchema,
@@ -49,6 +50,33 @@ export const refineTool = (
     url: `${API_ENDPOINTS.TOOLS}/${toolId}/refine`,
     data: { prompt, answers, plan, tier, engine },
     responseSchema: toolWithVersionSchema,
+  });
+
+/** Builds a new tool with both engines from the same plan; each result is saved as a version. */
+export const compareTool = (
+  prompt: string,
+  answers: Answer[],
+  plan: Plan | undefined,
+  tier: Tier,
+) =>
+  http.post({
+    url: `${API_ENDPOINTS.TOOLS}/compare`,
+    data: { prompt, answers, plan, tier },
+    responseSchema: compareResponseSchema,
+  });
+
+/** The same for a change: both engines start from the tool's latest version. */
+export const compareRefine = (
+  toolId: string,
+  prompt: string,
+  answers: Answer[],
+  plan: Plan | undefined,
+  tier: Tier,
+) =>
+  http.post({
+    url: `${API_ENDPOINTS.TOOLS}/${toolId}/compare`,
+    data: { prompt, answers, plan, tier },
+    responseSchema: compareResponseSchema,
   });
 
 export const restoreVersion = (toolId: string, number: number) =>

@@ -30,6 +30,11 @@ export const CHAT_TEXT = {
   previewAction: 'Preview',
   restore: 'Restore',
   generate: 'Generate',
+  generateBoth: 'Generate with both',
+  refineBoth: 'Refine with both',
+  buildBoth: 'Build with both',
+  bothHint:
+    'Builds the same request with LangGraph and Google ADK, so you can compare the two results',
   refine: 'Refine',
   working: 'Working...',
   reviewPlan: 'Review plan',

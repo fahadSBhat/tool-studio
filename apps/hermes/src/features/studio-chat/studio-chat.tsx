@@ -52,10 +52,10 @@ export const StudioChat = ({
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [flow?.stage, flow?.answers.length, versions.length]);
 
-  const submit = () => {
+  const submit = (compare = false) => {
     const prompt = text.trim();
     if (!prompt || flow) return;
-    dispatch({ type: 'submit', prompt });
+    dispatch({ type: 'submit', prompt, compare });
     setText('');
   };
 
@@ -131,6 +131,7 @@ export const StudioChat = ({
                     plan={flow.plan}
                     tier={flow.tier}
                     metrics={flow.planMetrics}
+                    compare={flow.compare}
                     onBuild={() => dispatch({ type: 'approved' })}
                     onCancel={cancel}
                   />
@@ -172,7 +173,8 @@ export const StudioChat = ({
       <Composer
         value={text}
         onChange={setText}
-        onSubmit={submit}
+        onSubmit={() => submit()}
+        onSubmitBoth={() => submit(true)}
         disabled={Boolean(flow)}
         busy={Boolean(busy)}
         refining={refining}
