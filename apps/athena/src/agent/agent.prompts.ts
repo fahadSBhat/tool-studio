@@ -1,7 +1,7 @@
-import { EXAMPLE_SPECS, capabilityManifest } from '@studio/daedalus';
+import { EXAMPLE_SPECS, capabilityManifest, paletteGuide, uiKitGuide } from '@studio/daedalus';
 import type { CodeManifest, Issue, ToolSpec } from '@studio/daedalus';
 import type { Answer, Base, Intake, Plan, Tier } from './agent.schemas';
-import { STYLE_PRESETS, pickedStyle } from './agent.styles';
+import { STYLE_PRESETS, pickedColours, pickedStyle, styleNamed } from './agent.styles';
 
 const example = EXAMPLE_SPECS.find((entry) => entry.id === 'loan-emi')?.spec;
 
@@ -68,7 +68,7 @@ There are two kinds of tool.
 ${codeEnabled ? `2. "code": ${CODE_CAPABILITIES}` : '2. "code" tools are switched off right now. Never choose "code".'}
 
 Decide "fit":
-- "spec" if the request is a form with inputs and calculated results, including logs and trackers where each entry is one saved record (a workout log, expense log or measurement diary). Prefer "spec" whenever it fits: it is verified and fixable automatically.
+- "spec" if the request is a form with inputs and calculated results, including logs and trackers where each entry is one saved record (a workout log, expense log or measurement diary). Prefer "spec" whenever it fits: it is verified and fixable automatically. A spec tool has ONE fixed look and cannot take colours, a colour theme, a brand look, fonts or a custom design. ${codeEnabled ? 'So when the request asks for particular colours or a theme (for example "golden and green", "dark blue", "pastel") or a custom visual design, choose "code" even if it is only a calculator or a form; that is the one case where "code" wins over "spec". When CHANGING a spec tool and the person asks for colours or a different look, choose "code" with scope "rewrite", and the question about what kind of tool it is need not be asked again.' : 'If the person asks for colours or a theme, say in the plan that they cannot be applied to this kind of tool (outOfScope).'}
 ${codeEnabled ? '- "code" if the request needs an interface or behaviour a form cannot give (a to-do list with many items, a kanban board, a timer, a game, a quiz, a landing page or content page, anything interactive beyond inputs and results). Custom code gets no automatic fixes, so do not choose it when a spec will do. A request for "a page", "a landing page", "a widget" or "a section" for someone\'s website means: build that page here as a code tool they can look at and copy from. Never refuse it because you cannot publish or host it.' : ''}
 - "unsupported" only when nothing useful can be built: it needs the network, a server, accounts, payments, files or PDFs, a camera or microphone, sharing between people, or real websites with a backend. If a simpler version fits, choose it and let the plan list what was left out. When unsupported, "reason" is one short sentence for the user saying what cannot be built and what they could ask for instead.
 
@@ -76,10 +76,10 @@ ${codeEnabled ? '- "code" if the request needs an interface or behaviour a form 
 
 Other fields:
 - "questions": ask 0 to 3 short questions ONLY about things that change what is built and that you cannot reasonably assume (for example the currency, a unit, or the purpose of a page). Each has 2 to 4 short "options". Ask nothing if the request is clear. The user may already have answered some questions: read their answers, never repeat a question, and ask a new round only if something that changes what is built is still unclear or the answers opened a new question. Keep asking round by round until it is clear; stop asking once it is.
-${codeEnabled ? '- When "fit" is "code" and the tool has its own interface or is a page, ALWAYS ask what kind it is when that is not obvious (for example for "a page": a landing page, a portfolio, a menu, a pricing page, an event page) and who or what it is for. The visual style question is added for you, so do not ask about style yourself.' : ''}
+${codeEnabled ? '- When "fit" is "code" and the tool has its own interface or is a page, ALWAYS ask what kind it is when that is not obvious (for example for "a page": a landing page, a portfolio, a menu, a pricing page, an event page) and who or what it is for. The questions about visual style and about the primary and secondary colours are added for you, so do not ask about style or colours yourself.' : ''}
 - "understood": one sentence restating what they want.
 
-- "scope": only matters when the user is CHANGING an existing tool. Use "small" for a tweak (a label, a field, a colour, one more feature). Use "rewrite" when the request is really a different tool or a big redesign (for example the existing tool is a landing page and they ask for a project planner). For "rewrite", ask the same clarifying questions you would for a brand new tool.
+- "scope": only matters when the user is CHANGING an existing tool. Use "small" for a tweak (a label, a field, one more feature, or a colour on a tool that is already "code"). Use "rewrite" when the request is really a different tool or a big redesign (for example the existing tool is a landing page and they ask for a project planner). For "rewrite", ask the same clarifying questions you would for a brand new tool.
 
 Respond with ONLY JSON: {"understood": string, "fit": "spec"|"code"|"unsupported"|"chat", "scope": "small"|"rewrite", "reason": string, "questions": [{"id": string, "question": string, "options": string[]}]}`;
 export const intakeUser = (prompt: string, answers: Answer[], base: Base | null) =>
@@ -106,6 +106,7 @@ ${PLAN_JSON}`
 ${dataNote}
 
 What the engine can build: ${CAPABILITIES}
+This kind of tool has one fixed look. If the request asks for particular colours, a theme or a custom design, do not promise them: list that in "outOfScope".
 
 ${PLAN_JSON}`;
 export const planUser = (prompt: string, answers: Answer[], intake: Intake, base: Base | null) =>
@@ -166,9 +167,13 @@ export const repairUser = (draft: unknown, issues: Issue[]) =>
 export const CODE_GUIDE = `A code tool is ONE React component in TSX plus a small manifest.
 
 The component:
-- A single file with \`export default function App() { ... }\`. The only import allowed is \`import { useState, useEffect, ... } from 'react'\`. No other packages, no files, no CSS files.
-- React 19 with hooks. TypeScript types are fine.
-- Style it with a \`<style>{\`...\`}</style>\` element inside the component, or style objects. Use these CSS variables so it fits light and dark mode and never hard-code brand colours: --background, --foreground, --muted, --muted-foreground, --border, --primary, --primary-foreground, --destructive, --radius. The page already sets the font and background. Make it responsive and keyboard friendly (labels on inputs, real buttons).
+- A single file with \`export default function App() { ... }\`. React 19 with hooks; TypeScript types are fine.
+- Imports: \`react\` and the UI kit below, nothing else. No other packages, no files, no CSS files. Import only the names you use:
+${uiKitGuide()}
+  Icons: \`<Plus className="size-4" aria-hidden />\`. Components take a \`className\` and accept the usual props (Button: variant "default"|"secondary"|"outline"|"ghost"|"destructive"|"link", size "default"|"sm"|"lg"|"icon"). Parts must sit inside their parent as in shadcn (SelectItem inside SelectContent inside Select, TabsTrigger inside TabsList inside Tabs).
+- Style with Tailwind CSS classes in \`className\`, using the theme classes so it fits light and dark mode: bg-background, text-foreground, bg-card, text-card-foreground, bg-primary, text-primary-foreground, bg-secondary, text-secondary-foreground, bg-accent, bg-muted, text-muted-foreground, border-border, ring-ring, text-destructive, rounded-md (the radius follows the theme). Text colours are ONLY: text-foreground, text-muted-foreground, text-primary, text-destructive, text-card-foreground (on cards), text-primary-foreground (on bg-primary), text-secondary-foreground (on bg-secondary) and text-accent-foreground (on bg-accent). secondary, accent, muted, card, popover and background are surfaces: use them as bg-* and border-* only, never as text-* (text-secondary is invisible on a secondary panel). Never hard-code colours: no hex, no arbitrary values like text-[#123], and no palette classes like bg-amber-500 or text-blue-700. The outermost element is \`min-h-dvh bg-background text-foreground p-4 md:p-8\`; the page adds no padding or background of its own around a tool, and sets the font.
+- Colours: when the person chose or asked for colours (for example "golden and green"), put \`data-palette="PRIMARY SECONDARY"\` on the outermost element, with two colour names, primary first, from: ${paletteGuide()}. Pick the closest names (gold or golden: amber or yellow; green: emerald or green; navy: blue or indigo; black, white or grey: neutral, zinc or slate). That one attribute re-themes the whole page and every UI kit component in light and dark mode with readable contrast: the page background is a tint of the primary colour (the secondary colour's darkest shade in dark mode), cards, buttons (primary), secondary parts, muted text and borders all follow it. So keep using only the theme classes above everywhere, and make real use of both colours: bg-primary for the main action and key results, bg-secondary or bg-accent for supporting panels and highlights, text-primary for headings. Without chosen colours, do not write data-palette.
+- Write every class name out in full: never build one from pieces such as \`bg-\${color}-500\`, because only complete names get a style; choose between whole class strings instead (use cn() for conditions). No <style> elements and no inline colour values. Make it responsive (sm: md: prefixes) and keyboard friendly (labels on inputs, real buttons).
 - No network (fetch, XMLHttpRequest, WebSocket), no eval, no localStorage/sessionStorage/cookies, no window.parent/top/open/postMessage, no URLs, no dangerouslySetInnerHTML or innerHTML, no iframes, no script/link tags. All state lives in React state.
 - Persistence is ONLY through the global \`toolStore\`, already defined in the page (do not import or declare it):
     toolStore.save(data: Record<string, string | number | boolean>): Promise<{ id: string }>
@@ -185,15 +190,24 @@ The manifest:
 /**
  * Design rules adapted from the UI Skills registry (ibelick/skills, MIT): baseline-ui,
  * fixing-accessibility and fixing-motion-performance. Reviewed and trimmed to what applies to a
- * single sandboxed React file with plain CSS (no Tailwind, no extra libraries).
+ * single sandboxed React file styled with Tailwind classes and a fixed shadcn kit.
  */
 export const DESIGN_RULES = `Design rules (follow them; they matter more than decoration):
+Composition with the UI kit (this is what makes it look designed, not generated)
+- Use the kit parts as they come. They already have the right padding, radius, border and colours: do NOT restyle them. Never put background, border, radius, shadow or padding classes on Card, CardHeader, CardContent, Button, Input or Badge (no bg-*, border-*, rounded-*, shadow-*, py-*, p-* on them); give them only layout classes (w-full, max-w-*, mx-auto, gap-*, grid, flex, col-span-*). Use their built-in variants instead (Button variant and size, Badge variant, Alert variant). Do not colour a CardHeader as a band.
+- Build every screen from the same few pieces: a centred container (\`mx-auto w-full max-w-md\` for a single card, \`max-w-3xl\` or \`max-w-5xl\` for two columns), then Cards, each with a CardHeader (CardTitle and optionally CardDescription) and a CardContent with \`grid gap-4\` or \`space-y-4\`. Put cards in \`grid gap-6 md:grid-cols-2\` when there are two. Nothing else wraps them.
+- A form field is a \`grid gap-2\` with a Label above its Input, Select, Textarea or Slider, all full width. A row of related fields is \`grid gap-4 sm:grid-cols-2\`. An icon inside an input needs a \`relative\` wrapper, the icon \`absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground\` and \`pl-9\` on the Input; otherwise leave icons out of inputs.
+- Show the main result large and alone: a Card whose content is a small muted label (\`text-sm text-muted-foreground\`) over the number (\`text-4xl font-semibold tabular-nums tracking-tight\`), with secondary figures below in \`text-sm\` pairs. One primary Button per view (\`w-full\` in a narrow form), other actions as \`variant="outline"\` or \`"ghost"\`. Use Tabs, Table, Progress, Slider, Switch and Badge for what they are meant for.
+- Keep decoration restrained, whatever the style: \`rounded-xl\` at most, \`border\` (never border-2), \`shadow-sm\` at most, no heavy shadows, no coloured borders on every card, no animation on page load, no transition longer than 200ms. A bold or playful style comes from weight, colour and spacing, not from oversized type or extra effects.
+- Type scale: page title \`text-2xl font-semibold tracking-tight\` (never larger than \`text-3xl\`), one line of \`text-sm text-muted-foreground\` under it, section titles from CardTitle, labels from Label, body \`text-sm\` or \`text-base\`. At most three sizes on a screen.
+- Spacing: \`p-4 md:p-8\` on the page, \`gap-6\` between cards, \`gap-4\` inside a card, \`gap-2\` between a label and its field. Be consistent: the same gap for the same kind of gap everywhere. Whitespace beats borders and boxes for separating things.
+- Every list or table of saved items has an empty state (one muted sentence), and every Button that saves, deletes or calculates shows what happened (a short status line with \`aria-live="polite"\`, or the result appearing).
 Layout and type
-- Use a clear hierarchy: one main heading, short supporting text, one primary action per view. Use \`min-height: 100dvh\`, never \`100vh\`. Respect \`env(safe-area-inset-*)\` for anything fixed to an edge.
-- Use \`text-wrap: balance\` on headings and \`text-wrap: pretty\` on paragraphs. Use \`font-variant-numeric: tabular-nums\` for numbers and data. Truncate or clamp long text in dense places. Do not change letter-spacing.
-- Use a small fixed spacing scale and a fixed z-index scale; no arbitrary z-index values.
+- Use a clear hierarchy: one main heading, short supporting text, one primary action per view. Use \`min-h-dvh\`, never \`min-h-screen\`/\`h-screen\`. Respect \`env(safe-area-inset-*)\` for anything fixed to an edge.
+- Use \`text-balance\` on headings and \`text-pretty\` on paragraphs. Use \`tabular-nums\` for numbers and data. Truncate or clamp long text in dense places (\`truncate\`, \`line-clamp-2\`). Do not change letter-spacing.
+- Use Tailwind's spacing scale (p-4, gap-2); no arbitrary values like \`p-[13px]\` and no arbitrary z-index values.
 Colour and decoration
-- Use only the theme variables for colour. No gradients, no purple or multicolour gradients, no glow effects. One accent per view. Use ordinary soft shadows only.
+- Use only the theme colour classes; a palette the person chose comes from data-palette (see the colours rule above), never from colour classes. No gradients unless they asked for one, no glow effects. One accent per view unless they asked for a palette. Use ordinary soft shadows only (shadow-sm).
 - Every empty state says what it is and gives one clear next action.
 Interaction
 - Real \`<button>\`, \`<a>\`, \`<input>\`, \`<select>\` elements, never clickable divs. Every icon-only button has an \`aria-label\`; decorative icons are \`aria-hidden\`. Every input has a visible label or \`aria-label\`.
@@ -213,11 +227,26 @@ ${DESIGN_RULES}
 
 Respond with ONLY JSON: {"manifest": { ... }, "source": "<the complete TSX file as a string>"}`;
 
+const styleLine = (answers: Answer[], base: Base | null, remembered: string | null | undefined) => {
+  const chosen = pickedStyle(answers);
+  if (base?.tier === 'CODE') return chosen ? `Visual style to follow: ${chosen.guidance}` : '';
+  const style = chosen ?? styleNamed(remembered) ?? STYLE_PRESETS[0]!;
+  return `Visual style to follow: ${style.guidance}`;
+};
+
+const colourLine = (answers: Answer[]) => {
+  const colours = pickedColours(answers);
+  return colours
+    ? `Colours chosen by the person: ${colours}. Build the whole tool in this palette by writing data-palette="PRIMARY SECONDARY" on the outermost element, as the colours rule says: the primary colour is the main accent (primary buttons, headings, key results, the focus ring) and the secondary colour supports it (highlights, badges, panels, secondary actions, charts). The page background and cards then take the palette too. If they typed only one colour or a vague one, pick a matching second colour yourself.`
+    : '';
+};
+
 export const codeBuildUser = (
   prompt: string,
   answers: Answer[],
   plan: Plan | null,
   base: Base | null,
+  style?: string | null,
 ) =>
   [
     base?.tier === 'CODE'
@@ -225,9 +254,8 @@ export const codeBuildUser = (
       : 'Build a new tool.',
     `<request>\n${prompt}\n</request>`,
     answersToText(answers),
-    base?.tier === 'CODE' && !pickedStyle(answers)
-      ? ''
-      : `Visual style to follow: ${(pickedStyle(answers) ?? STYLE_PRESETS[0]!).guidance}`,
+    styleLine(answers, base, style),
+    colourLine(answers),
     plan ? `Approved plan: ${JSON.stringify(plan)}` : '',
     base?.tier === 'CODE' ? baseToText(base) : '',
   ]

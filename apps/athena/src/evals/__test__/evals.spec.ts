@@ -227,4 +227,52 @@ describe('render smoke test', () => {
     expect(await renderSmoke('export const x = 1;')).toMatchObject({ ok: false });
     expect(await renderSmoke('export default function App( {')).toMatchObject({ ok: false });
   });
+
+  describe('with the UI kit', { timeout: 30_000 }, () => {
+    it('renders a tool built from the real components, with hooks and icons', async () => {
+      const ok = await renderSmoke(`
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { cn } from '@/lib/utils';
+import { Plus, Trash2 } from 'lucide-react';
+
+export default function App() {
+  const [items, setItems] = useState<string[]>(['one']);
+  return (
+    <Card className={cn('mx-auto max-w-sm', items.length > 1 && 'border-primary')}>
+      <CardHeader><CardTitle>Tasks</CardTitle></CardHeader>
+      <CardContent className="grid gap-2">
+        <Input placeholder="Add a task" />
+        <Button onClick={() => setItems([...items, 'x'])}><Plus /> Add</Button>
+        <Tabs defaultValue="all">
+          <TabsList><TabsTrigger value="all">All</TabsTrigger></TabsList>
+          <TabsContent value="all">{items.map((item) => <p key={item}><Trash2 /> {item}</p>)}</TabsContent>
+        </Tabs>
+      </CardContent>
+    </Card>
+  );
+}`);
+
+      expect(ok).toEqual({ ok: true });
+    });
+
+    it('catches a kit part used outside its parent, which only fails when it renders', async () => {
+      const bad = await renderSmoke(`
+import { SelectItem } from '@/components/ui/select';
+export default function App() { return <SelectItem value="a">A</SelectItem>; }`);
+
+      expect(bad).toMatchObject({ ok: false });
+    });
+
+    it('refuses an import the kit does not offer', async () => {
+      const bad = await renderSmoke(`
+import { Popover } from '@/components/ui/popover';
+export default function App() { return <Popover />; }`);
+
+      expect(bad).toMatchObject({ ok: false });
+    });
+  });
 });

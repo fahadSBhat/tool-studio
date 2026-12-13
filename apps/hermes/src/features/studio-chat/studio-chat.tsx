@@ -7,7 +7,7 @@ import { CloseIcon } from '@studio/nike';
 import { useEffect, useRef, useState } from 'react';
 
 import { BUILD_STEPS, PLAN_STEPS, STEP_SECONDS } from '@/features/studio/studio.constants';
-import type { Answer, StudioAction, StudioState } from '@/types/studio';
+import type { Answer, StudioAction, StudioState, StyleName } from '@/types/studio';
 
 import {
   ChatHero,
@@ -29,12 +29,14 @@ export const StudioChat = ({
   dispatch,
   onAnswer,
   onRestore,
+  onStyle,
   active,
 }: {
   state: StudioState;
   dispatch: (action: StudioAction) => void;
   onAnswer: (answers: Answer[]) => void;
   onRestore: (number: number) => void;
+  onStyle: (style: StyleName | null) => void;
   active: boolean;
 }) => {
   const [text, setText] = useState('');
@@ -52,10 +54,10 @@ export const StudioChat = ({
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [flow?.stage, flow?.answers.length, versions.length]);
 
-  const submit = () => {
+  const submit = (compare = false) => {
     const prompt = text.trim();
     if (!prompt || flow) return;
-    dispatch({ type: 'submit', prompt });
+    dispatch({ type: 'submit', prompt, compare });
     setText('');
   };
 
@@ -130,6 +132,8 @@ export const StudioChat = ({
                   <PlanCard
                     plan={flow.plan}
                     tier={flow.tier}
+                    metrics={flow.planMetrics}
+                    compare={flow.compare}
                     onBuild={() => dispatch({ type: 'approved' })}
                     onCancel={cancel}
                   />
@@ -171,13 +175,18 @@ export const StudioChat = ({
       <Composer
         value={text}
         onChange={setText}
-        onSubmit={submit}
+        onSubmit={() => submit()}
+        onSubmitBoth={() => submit(true)}
         disabled={Boolean(flow)}
         busy={Boolean(busy)}
         refining={refining}
         modeLabel={modeLabel}
         reviewPlan={reviewPlan}
         onReviewPlan={(value) => dispatch({ type: 'reviewPlan', value })}
+        engine={state.engine}
+        onEngine={(engine) => dispatch({ type: 'engine', engine })}
+        style={state.style}
+        onStyle={onStyle}
       />
     </section>
   );

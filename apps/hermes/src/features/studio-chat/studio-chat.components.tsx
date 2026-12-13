@@ -4,7 +4,15 @@ import { Alert, AlertDescription } from '@studio/iris/components/alert';
 import { Button } from '@studio/iris/components/button';
 import { Checkbox } from '@studio/iris/components/checkbox';
 import { Input } from '@studio/iris/components/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@studio/iris/components/select';
 import { Textarea } from '@studio/iris/components/textarea';
+import { ToggleGroup, ToggleGroupItem } from '@studio/iris/components/toggle-group';
 import { cn } from '@studio/iris/lib/utils';
 import {
   CheckIcon,
@@ -17,8 +25,19 @@ import {
 } from '@studio/nike';
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
 
+import { STYLE_NAMES } from '@/features/studio/studio.constants';
 import { SUGGESTIONS } from '@/features/studio/studio.suggestions';
-import type { Answer, Plan, Question, Tier, Version } from '@/types/studio';
+import { ENGINE_LABELS, formatMetrics } from '@/features/studio/studio.utility';
+import type {
+  Answer,
+  Engine,
+  Plan,
+  Question,
+  RunMetrics,
+  StyleName,
+  Tier,
+  Version,
+} from '@/types/studio';
 
 import { CHAT_TEXT, COMPOSER_MAX_LENGTH } from './studio-chat.constants';
 import { PlanDiagram } from './studio-chat.diagram';
@@ -308,14 +327,23 @@ export const QuestionsCard = ({
   );
 };
 
+const MetricsLine = ({ label, metrics }: { label: string; metrics?: RunMetrics }) =>
+  metrics ? (
+    <p className="text-muted-foreground mt-2 text-xs">{`${label}: ${formatMetrics(metrics)}`}</p>
+  ) : null;
+
 export const PlanCard = ({
   plan,
   tier,
+  metrics,
+  compare,
   onBuild,
   onCancel,
 }: {
   plan: Plan;
   tier?: Tier;
+  metrics?: RunMetrics;
+  compare?: boolean;
   onBuild: () => void;
   onCancel: () => void;
 }) => (
@@ -325,6 +353,7 @@ export const PlanCard = ({
       <span className="text-sm font-medium">{`${CHAT_TEXT.planTitle} ${plan.title}`}</span>
     </div>
     <PlanBody plan={plan} />
+    <MetricsLine label="Plan" metrics={metrics} />
     {tier === 'CODE' ? (
       <Alert className="mt-3">
         <AlertDescription>{CHAT_TEXT.codeNotice}</AlertDescription>
@@ -332,7 +361,7 @@ export const PlanCard = ({
     ) : null}
     <div className="mt-4 flex flex-wrap items-center gap-2">
       <Button size="sm" onClick={onBuild}>
-        {CHAT_TEXT.build}
+        {compare ? CHAT_TEXT.buildBoth : CHAT_TEXT.build}
       </Button>
       <Button size="sm" variant="ghost" onClick={onCancel}>
         {CHAT_TEXT.cancel}
@@ -384,6 +413,7 @@ export const VersionCard = ({
         </summary>
         <PlanBody plan={version.plan} />
       </details>
+      <MetricsLine label="Build" metrics={version.metrics} />
       <div className="mt-2.5 flex flex-wrap gap-1.5">
         {viewing ? null : (
           <Button size="sm" variant="secondary" onClick={onPreview}>
@@ -439,26 +469,71 @@ export const ChatHero = ({ onPick }: { onPick: (text: string) => void }) => (
   </div>
 );
 
+const ASK = 'ask';
+
+export const StylePicker = ({
+  style,
+  onStyle,
+  disabled,
+}: {
+  style: StyleName | null;
+  onStyle: (style: StyleName | null) => void;
+  disabled?: boolean;
+}) => (
+  <Select
+    value={style ?? ASK}
+    onValueChange={(value) => onStyle(value === ASK ? null : (value as StyleName))}
+    disabled={disabled}
+  >
+    <SelectTrigger
+      size="sm"
+      aria-label={CHAT_TEXT.styleLabel}
+      title={CHAT_TEXT.styleHint}
+      className="h-7 gap-1 rounded-md px-2 text-xs"
+    >
+      <SelectValue>{`${CHAT_TEXT.styleLabel}: ${style ?? CHAT_TEXT.styleAsk}`}</SelectValue>
+    </SelectTrigger>
+    <SelectContent align="end">
+      <SelectItem value={ASK}>{CHAT_TEXT.styleAsk}</SelectItem>
+      {STYLE_NAMES.map((name) => (
+        <SelectItem key={name} value={name}>
+          {name}
+        </SelectItem>
+      ))}
+    </SelectContent>
+  </Select>
+);
+
 export const Composer = ({
   value,
   onChange,
   onSubmit,
+  onSubmitBoth,
   disabled,
   busy,
   refining,
   modeLabel,
   reviewPlan,
   onReviewPlan,
+  engine,
+  onEngine,
+  style,
+  onStyle,
 }: {
   value: string;
   onChange: (value: string) => void;
   onSubmit: () => void;
+  onSubmitBoth: () => void;
   disabled: boolean;
   busy: boolean;
   refining: boolean;
   modeLabel: string;
   reviewPlan: boolean;
   onReviewPlan: (value: boolean) => void;
+  engine: Engine;
+  onEngine: (engine: Engine) => void;
+  style: StyleName | null;
+  onStyle: (style: StyleName | null) => void;
 }) => {
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     const send = event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing;
@@ -480,13 +555,35 @@ export const Composer = ({
             )}
             {modeLabel}
           </span>
-          <label className="text-muted-foreground ml-auto flex cursor-pointer items-center gap-1.5 text-xs">
-            <Checkbox
-              checked={reviewPlan}
-              onCheckedChange={(checked) => onReviewPlan(checked === true)}
-            />
-            {CHAT_TEXT.reviewPlan}
-          </label>
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            <StylePicker style={style} onStyle={onStyle} disabled={disabled} />
+            <ToggleGroup
+              type="single"
+              value={engine}
+              onValueChange={(next) => next && onEngine(next as Engine)}
+              disabled={disabled}
+              aria-label={CHAT_TEXT.engineLabel}
+              title={disabled ? CHAT_TEXT.engineLocked : CHAT_TEXT.engineLabel}
+              className="bg-foreground/5 rounded-md border p-0.5"
+            >
+              {(Object.keys(ENGINE_LABELS) as Engine[]).map((key) => (
+                <ToggleGroupItem
+                  key={key}
+                  value={key}
+                  className="data-[state=on]:bg-foreground/10 data-[state=on]:text-foreground text-muted-foreground h-6 min-w-0 rounded px-2 text-xs"
+                >
+                  {ENGINE_LABELS[key]}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+            <label className="text-muted-foreground flex cursor-pointer items-center gap-1.5 text-xs">
+              <Checkbox
+                checked={reviewPlan}
+                onCheckedChange={(checked) => onReviewPlan(checked === true)}
+              />
+              {CHAT_TEXT.reviewPlan}
+            </label>
+          </div>
         </div>
         <Textarea
           rows={2}
@@ -504,10 +601,21 @@ export const Composer = ({
             <kbd className="bg-foreground/5 rounded px-1">Enter</kbd> to send ·{' '}
             <kbd className="bg-foreground/5 rounded px-1">Shift+Enter</kbd> new line
           </span>
-          <Button size="sm" disabled={disabled || !value.trim()} onClick={onSubmit}>
-            {busy ? <SpinnerIcon className="animate-spin" /> : <SendIcon />}
-            {label}
-          </Button>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={disabled || !value.trim()}
+              title={CHAT_TEXT.bothHint}
+              onClick={onSubmitBoth}
+            >
+              {refining ? CHAT_TEXT.refineBoth : CHAT_TEXT.generateBoth}
+            </Button>
+            <Button size="sm" disabled={disabled || !value.trim()} onClick={onSubmit}>
+              {busy ? <SpinnerIcon className="animate-spin" /> : <SendIcon />}
+              {label}
+            </Button>
+          </div>
         </div>
       </div>
       <p className="text-muted-foreground mt-2 px-1 text-xs leading-snug">{CHAT_TEXT.privacy}</p>

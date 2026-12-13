@@ -1,5 +1,15 @@
 export const PREVIEW_TEXT = {
   reload: 'Reload preview',
+  compareLabel: 'Compare engines',
+  sideBySide: 'Side by side',
+  singleView: 'Single view',
+  keep: 'Keep this one',
+  keepHint: 'Makes this result the tool you keep working on',
+  couldNotBuild: 'could not build this',
+  chooseVersion: 'Choose a version',
+  versions: 'Versions',
+  latest: 'latest',
+  viewing: 'viewing',
   emptyTitle: 'Your tool appears here',
   emptyBody:
     'Describe a small tool on the left. It builds a working page you can refine by chat, version and share.',

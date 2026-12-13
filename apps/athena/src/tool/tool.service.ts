@@ -20,8 +20,10 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { and, count, desc, eq, gte, isNull, ne } from 'drizzle-orm';
-import type { Base } from '../agent/agent.schemas';
+import { and, count, desc, eq, gte, inArray, isNull, ne } from 'drizzle-orm';
+import { AGENT_ENGINES, GENERATOR_BY_ENGINE, MODEL_GENERATORS } from '../agent/agent.contract';
+import type { AgentEngineId, RunMetrics } from '../agent/agent.contract';
+import type { Base, Plan } from '../agent/agent.schemas';
 import { AgentService } from '../agent/agent.service';
 import { DatabaseService } from '../database/database.service';
 import { handleDatabaseError } from '../exceptions';
@@ -34,7 +36,15 @@ import {
   MAX_TOOLS_GUEST,
   MAX_TOOLS_MEMBER,
 } from './tool.constants';
-import type { BuildToolDto, CreateRecordDto, ListRecordsQuery, PlanToolDto } from './tool.dto';
+import { firstFailure, settleEngines, succeeded } from './tool.compare';
+import type { EngineOutcome } from './tool.compare';
+import type {
+  BuildToolDto,
+  CompareToolDto,
+  CreateRecordDto,
+  ListRecordsQuery,
+  PlanToolDto,
+} from './tool.dto';
 import { toolRecords, toolVersions, tools } from './tool.entity';
 import type { Tool, ToolVersion } from './tool.entity';
 import { authorNameOf, diffSummary } from './tool.utility';
@@ -82,6 +92,27 @@ const versionValues = (content: VersionContent) =>
 
 const tooMany = (message: string) => new HttpException(message, HttpStatus.TOO_MANY_REQUESTS);
 
+const refineSummary = (base: Base | null, content: VersionContent, plan: Plan | undefined) =>
+  content.kind === 'SPEC' && base?.tier === 'SPEC'
+    ? diffSummary(base.spec, content.spec)
+    : (plan?.summary ?? 'Updated the tool').slice(0, 300);
+
+type BuiltContent = { content: VersionContent; metrics: RunMetrics };
+
+const comparisonResults = (
+  outcomes: EngineOutcome<BuiltContent>[],
+  rows: Map<AgentEngineId, ToolVersion>,
+) =>
+  outcomes.map((outcome) =>
+    outcome.ok
+      ? {
+          engine: outcome.engine,
+          version: rows.get(outcome.engine) ?? null,
+          metrics: outcome.value.metrics,
+        }
+      : { engine: outcome.engine, error: outcome.message, metrics: outcome.metrics ?? null },
+  );
+
 @Injectable()
 export class ToolService {
   private readonly logger = new Logger(ToolService.name);
@@ -95,12 +126,11 @@ export class ToolService {
   async plan(user: AuthUser, dto: PlanToolDto) {
     try {
       const base = dto.toolId ? await this.latestBase(user, dto.toolId) : null;
-      const { outcome, trace } = await this.agent.plan({
-        prompt: dto.prompt,
-        answers: dto.answers,
-        base,
-      });
-      return { ...outcome, trace };
+      const { outcome, trace, metrics } = await this.agent.plan(
+        { prompt: dto.prompt, answers: dto.answers, base, style: dto.style },
+        dto.engine,
+      );
+      return { ...outcome, trace, metrics };
     } catch (error) {
       return handleDatabaseError(error, this.logger, 'tool.plan');
     }
@@ -109,7 +139,7 @@ export class ToolService {
   async create(user: AuthUser, dto: BuildToolDto) {
     try {
       await this.assertUnderToolLimit(user);
-      const content = await this.generate(user, dto, null);
+      const { content, metrics } = await this.generate(user, dto, null);
       const head = headline(content);
       return await this.database.db.transaction(async (tx) => {
         const [tool] = await tx
@@ -125,11 +155,11 @@ export class ToolService {
             ...versionValues(content),
             prompt: dto.prompt,
             changeSummary: (dto.plan?.summary ?? 'First version').slice(0, 300),
-            generator: 'gemini',
+            generator: GENERATOR_BY_ENGINE[dto.engine],
             createdBy: user.id,
           })
           .returning();
-        return { tool, version };
+        return { tool, version, metrics };
       });
     } catch (error) {
       return handleDatabaseError(error, this.logger, 'tool.create');
@@ -223,19 +253,84 @@ export class ToolService {
       const tool = await this.ownedTool(user, id);
       const current = await this.versionOf(id, tool.latestVersion);
       const base = baseOf(current);
-      const content = await this.generate(user, dto, base);
-      const summary =
-        content.kind === 'SPEC' && base?.tier === 'SPEC'
-          ? diffSummary(base.spec, content.spec)
-          : (dto.plan?.summary ?? 'Updated the tool').slice(0, 300);
-      return await this.appendVersion(user, tool, {
+      const { content, metrics } = await this.generate(user, dto, base);
+      const saved = await this.appendVersion(user, tool, {
         ...content,
         prompt: dto.prompt,
-        summary,
-        generator: 'gemini',
+        summary: refineSummary(base, content, dto.plan),
+        generator: GENERATOR_BY_ENGINE[dto.engine],
       });
+      return { ...saved, metrics };
     } catch (error) {
       return handleDatabaseError(error, this.logger, 'tool.refine');
+    }
+  }
+
+  async compareCreate(user: AuthUser, dto: CompareToolDto) {
+    try {
+      await this.assertUnderToolLimit(user);
+      await this.assertUnderBuildLimit(user, AGENT_ENGINES.length);
+      const outcomes = await settleEngines((engine) => this.buildContent({ ...dto, engine }, null));
+      const built = succeeded(outcomes);
+      const first = built[0];
+      if (!first) throw firstFailure(outcomes);
+      return await this.database.db.transaction(async (tx) => {
+        const [tool] = await tx
+          .insert(tools)
+          .values({
+            ownerId: user.id,
+            ...headline(first.value.content),
+            kind: first.value.content.kind,
+            latestVersion: built.length,
+          })
+          .returning();
+        if (!tool) throw new Error('Tool insert returned no row');
+        const rows = new Map<AgentEngineId, ToolVersion>();
+        for (const [index, outcome] of built.entries()) {
+          const [version] = await tx
+            .insert(toolVersions)
+            .values({
+              toolId: tool.id,
+              number: index + 1,
+              ...versionValues(outcome.value.content),
+              prompt: dto.prompt,
+              changeSummary: (dto.plan?.summary ?? 'First version').slice(0, 300),
+              generator: GENERATOR_BY_ENGINE[outcome.engine],
+              createdBy: user.id,
+            })
+            .returning();
+          if (!version) throw new Error('Version insert returned no row');
+          rows.set(outcome.engine, version);
+        }
+        return { tool, results: comparisonResults(outcomes, rows) };
+      });
+    } catch (error) {
+      return handleDatabaseError(error, this.logger, 'tool.compareCreate');
+    }
+  }
+
+  async compareRefine(user: AuthUser, id: string, dto: CompareToolDto) {
+    try {
+      const tool = await this.ownedTool(user, id);
+      const base = baseOf(await this.versionOf(id, tool.latestVersion));
+      await this.assertUnderBuildLimit(user, AGENT_ENGINES.length);
+      const outcomes = await settleEngines((engine) => this.buildContent({ ...dto, engine }, base));
+      const built = succeeded(outcomes);
+      if (built.length === 0) throw firstFailure(outcomes);
+      const saved = await this.appendVersions(
+        user,
+        tool,
+        built.map((outcome) => ({
+          ...outcome.value.content,
+          prompt: dto.prompt,
+          summary: refineSummary(base, outcome.value.content, dto.plan),
+          generator: GENERATOR_BY_ENGINE[outcome.engine],
+        })),
+      );
+      const rows = new Map(built.map((outcome, index) => [outcome.engine, saved.versions[index]!]));
+      return { tool: saved.tool, results: comparisonResults(outcomes, rows) };
+    } catch (error) {
+      return handleDatabaseError(error, this.logger, 'tool.compareRefine');
     }
   }
 
@@ -386,29 +481,39 @@ export class ToolService {
     user: AuthUser,
     dto: BuildToolDto,
     base: Base | null,
-  ): Promise<VersionContent> {
+  ): Promise<{ content: VersionContent; metrics: RunMetrics }> {
     await this.assertUnderBuildLimit(user);
+    return this.buildContent(dto, base);
+  }
+
+  private async buildContent(
+    dto: BuildToolDto,
+    base: Base | null,
+  ): Promise<{ content: VersionContent; metrics: RunMetrics }> {
     const input = {
       prompt: dto.prompt,
       answers: dto.answers,
       plan: dto.plan ?? null,
     };
     if (dto.tier === 'CODE') {
-      const built = await this.agent.buildCode({ ...input, base });
-      this.logger.log(`code tool built with ${built.repairs} repair(s)`);
+      const built = await this.agent.buildCode({ ...input, base, style: dto.style }, dto.engine);
+      this.logger.log(`code tool built with ${built.repairs} repair(s) (${dto.engine})`);
       return {
-        kind: 'CODE',
-        source: built.source,
-        compiled: built.compiled,
-        manifest: built.manifest,
+        content: {
+          kind: 'CODE',
+          source: built.source,
+          compiled: built.compiled,
+          manifest: built.manifest,
+        },
+        metrics: built.metrics,
       };
     }
-    const built = await this.agent.build({
-      ...input,
-      base: base?.tier === 'SPEC' ? base.spec : null,
-    });
-    this.logger.log(`spec tool built with ${built.repairs} repair(s)`);
-    return { kind: 'SPEC', spec: built.spec };
+    const built = await this.agent.build(
+      { ...input, base: base?.tier === 'SPEC' ? base.spec : null },
+      dto.engine,
+    );
+    this.logger.log(`spec tool built with ${built.repairs} repair(s) (${dto.engine})`);
+    return { content: { kind: 'SPEC', spec: built.spec }, metrics: built.metrics };
   }
 
   /** 404 for missing, deleted or someone else's tool, so ids never leak. */
@@ -447,20 +552,20 @@ export class ToolService {
   }
 
   /** Every model-built version costs tokens, so each person gets a daily allowance. Restores are free. */
-  private async assertUnderBuildLimit(user: AuthUser): Promise<void> {
+  private async assertUnderBuildLimit(user: AuthUser, builds = 1): Promise<void> {
     const [{ total } = { total: 0 }] = await this.database.db
       .select({ total: count() })
       .from(toolVersions)
       .where(
         and(
           eq(toolVersions.createdBy, user.id),
-          eq(toolVersions.generator, 'gemini'),
+          inArray(toolVersions.generator, MODEL_GENERATORS),
           isNull(toolVersions.restoredFrom),
           gte(toolVersions.createdAt, new Date(Date.now() - DAY_MS)),
         ),
       );
     const max = user.kind === 'GUEST' ? MAX_BUILDS_PER_DAY_GUEST : MAX_BUILDS_PER_DAY_MEMBER;
-    if (total >= max) {
+    if (total + builds > max) {
       throw tooMany('You have reached the daily limit for building tools. Try again tomorrow.');
     }
   }
@@ -494,28 +599,43 @@ export class ToolService {
   }
 
   private async appendVersion(user: AuthUser, tool: Tool, input: NewVersion) {
+    const { tool: updated, versions } = await this.appendVersions(user, tool, [input]);
+    return { tool: updated, version: versions[0] };
+  }
+
+  private async appendVersions(user: AuthUser, tool: Tool, inputs: NewVersion[]) {
+    const last = inputs.at(-1);
+    if (!last) throw new Error('There is nothing to save');
     return this.database.db.transaction(async (tx) => {
-      const number = tool.latestVersion + 1;
-      const [version] = await tx
-        .insert(toolVersions)
-        .values({
-          toolId: tool.id,
-          number,
-          ...versionValues(input),
-          prompt: input.prompt,
-          changeSummary: input.summary,
-          generator: input.generator,
-          restoredFrom: input.restoredFrom ?? null,
-          createdBy: user.id,
-        })
-        .returning();
+      const versions: ToolVersion[] = [];
+      for (const [index, input] of inputs.entries()) {
+        const [version] = await tx
+          .insert(toolVersions)
+          .values({
+            toolId: tool.id,
+            number: tool.latestVersion + 1 + index,
+            ...versionValues(input),
+            prompt: input.prompt,
+            changeSummary: input.summary,
+            generator: input.generator,
+            restoredFrom: input.restoredFrom ?? null,
+            createdBy: user.id,
+          })
+          .returning();
+        if (!version) throw new Error('Version insert returned no row');
+        versions.push(version);
+      }
       const [updated] = await tx
         .update(tools)
-        .set({ latestVersion: number, kind: input.kind, ...headline(input) })
+        .set({
+          latestVersion: tool.latestVersion + inputs.length,
+          kind: last.kind,
+          ...headline(last),
+        })
         .where(and(eq(tools.id, tool.id), eq(tools.latestVersion, tool.latestVersion)))
         .returning();
       if (!updated) throw new BadRequestException('The tool changed while saving; try again');
-      return { tool: updated, version };
+      return { tool: updated, versions };
     });
   }
 }

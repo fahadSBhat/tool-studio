@@ -1,17 +1,105 @@
 'use client';
 
 import { Button } from '@studio/iris/components/button';
-import { LockIcon, RefreshIcon, SparklesIcon } from '@studio/nike';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from '@studio/iris/components/dropdown-menu';
+import { ChevronDownIcon, LockIcon, RefreshIcon, SparklesIcon } from '@studio/nike';
+
+import { ENGINE_LABELS } from '@/features/studio/studio.utility';
+import type { Version } from '@/types/studio';
 
 import { PREVIEW_TEXT } from './studio-preview.constants';
+
+const PILL_CLASS = 'bg-primary/15 text-primary rounded-full px-2 py-0.5 text-xs font-medium';
+
+const whenText = (createdAt: string) =>
+  new Date(createdAt).toLocaleString([], {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+export const VersionPicker = ({
+  versions,
+  current,
+  onSelect,
+}: {
+  versions: Version[];
+  current: number;
+  onSelect: (number: number) => void;
+}) => {
+  const latest = Math.max(...versions.map((version) => version.number));
+  const ordered = [...versions].sort((a, b) => b.number - a.number);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={PREVIEW_TEXT.chooseVersion}
+          title={PREVIEW_TEXT.chooseVersion}
+          className={`${PILL_CLASS} focus-visible:ring-ring hover:bg-primary/25 flex cursor-pointer items-center gap-1 outline-none focus-visible:ring-2`}
+        >
+          {`v${current}`}
+          <ChevronDownIcon className="size-3" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-72">
+        <DropdownMenuLabel className="text-muted-foreground text-xs tracking-wider uppercase">
+          {PREVIEW_TEXT.versions}
+        </DropdownMenuLabel>
+        {ordered.map((version) => (
+          <DropdownMenuItem
+            key={version.number}
+            aria-current={version.number === current ? 'true' : undefined}
+            className="flex-col items-stretch gap-0.5"
+            onSelect={() => onSelect(version.number)}
+          >
+            <span className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 font-medium">
+                {`v${version.number}`}
+                {version.number === latest ? (
+                  <span className="bg-success/15 text-success rounded-full px-1.5 text-[10px] tracking-wide uppercase">
+                    {PREVIEW_TEXT.latest}
+                  </span>
+                ) : null}
+                {version.number === current ? (
+                  <span className="bg-primary/15 text-primary rounded-full px-1.5 text-[10px] tracking-wide uppercase">
+                    {PREVIEW_TEXT.viewing}
+                  </span>
+                ) : null}
+              </span>
+              <span className="text-muted-foreground text-xs">
+                {version.metrics ? ENGINE_LABELS[version.metrics.engine] : null}
+              </span>
+            </span>
+            <span className="text-muted-foreground truncate text-xs">{version.prompt}</span>
+            <span className="text-muted-foreground text-[11px]">{whenText(version.createdAt)}</span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+};
 
 export const BrowserChrome = ({
   address,
   badge,
+  versions,
+  current,
+  onSelectVersion,
   onReload,
 }: {
   address: string;
   badge?: string;
+  versions?: Version[];
+  current?: number;
+  onSelectVersion?: (number: number) => void;
   onReload: () => void;
 }) => (
   <div className="bg-card flex h-10 shrink-0 items-center gap-3 border-b px-3">
@@ -24,10 +112,10 @@ export const BrowserChrome = ({
       <LockIcon className="text-success size-3 shrink-0" />
       <span className="truncate">{address}</span>
     </div>
-    {badge ? (
-      <span className="bg-primary/15 text-primary rounded-full px-2 py-0.5 text-xs font-medium">
-        {badge}
-      </span>
+    {versions && versions.length > 0 && current !== undefined && onSelectVersion ? (
+      <VersionPicker versions={versions} current={current} onSelect={onSelectVersion} />
+    ) : badge ? (
+      <span className={PILL_CLASS}>{badge}</span>
     ) : null}
     <Button
       variant="ghost"

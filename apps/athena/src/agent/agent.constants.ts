@@ -4,6 +4,10 @@ export const AI_MODELS_SETTING_KEY = 'ai.models';
 /** Injection token for replacing the model in tests. */
 export const AGENT_CALLER = Symbol('AGENT_CALLER');
 
+export const ADK_MODEL_FACTORY = Symbol('ADK_MODEL_FACTORY');
+
+export const ADK_ENGINE_SETTING_KEY = 'ai.adkEnabled';
+
 /** Settings key in infra_settings: `false` switches custom code tools off. Missing means on. */
 export const CODE_TIER_SETTING_KEY = 'tools.codeTierEnabled';
 

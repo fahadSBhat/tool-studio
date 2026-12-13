@@ -27,11 +27,34 @@ export const toolVersionSchema = z.discriminatedUnion('kind', [
     manifest: codeManifestSchema,
   }),
 ]);
-/** Create, refine and restore all answer with the tool and the version they just made. */
+export const runMetricsSchema = z.object({
+  engine: z.enum(['langgraph', 'adk']),
+  durationMs: z.number(),
+  llmCalls: z.number(),
+  inputTokens: z.number(),
+  outputTokens: z.number(),
+  repairs: z.number(),
+});
+
 export const toolWithVersionSchema = z.object({
   tool: toolSchema,
   version: toolVersionSchema,
+  metrics: runMetricsSchema.optional(),
 });
+
+export const comparisonResultSchema = z.object({
+  engine: z.enum(['langgraph', 'adk']),
+  version: toolVersionSchema.nullish(),
+  metrics: runMetricsSchema.nullish(),
+  error: z.string().optional(),
+});
+
+export const compareResponseSchema = z.object({
+  tool: toolSchema,
+  results: z.array(comparisonResultSchema),
+});
+
+export type CompareResponse = z.output<typeof compareResponseSchema>;
 
 export const toolRecordSchema = z.object({
   id: z.string(),
@@ -69,7 +92,12 @@ export const planSchema = z.object({
 /** The planner either needs answers, cannot build the request, or returns the plan to approve. */
 export const planOutcomeSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('questions'), questions: z.array(questionSchema) }),
-  z.object({ status: z.literal('plan'), tier: z.enum(['SPEC', 'CODE']), plan: planSchema }),
+  z.object({
+    status: z.literal('plan'),
+    tier: z.enum(['SPEC', 'CODE']),
+    plan: planSchema,
+    metrics: runMetricsSchema.optional(),
+  }),
   z.object({ status: z.literal('unsupported'), message: z.string() }),
   z.object({ status: z.literal('reply'), message: z.string() }),
 ]);

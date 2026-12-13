@@ -27,6 +27,7 @@ export type CaseResult = {
   judge?: { scores: Scores; verdict: 'pass' | 'fail'; reasons: string };
   /** Milliseconds per stage. */
   timing: { plan?: number; build?: number; judge?: number; total: number };
+  usage?: { llmCalls: number; inputTokens: number; outputTokens: number };
   error?: string;
 };
 

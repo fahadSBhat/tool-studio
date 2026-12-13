@@ -9,19 +9,37 @@ export const SANDBOX_TEXT = {
   reload: 'Reload tool',
 } as const;
 
-/** CSS variables copied from the app's theme into the sandbox page, so the tool follows light and dark. */
 export const THEME_VARIABLES = [
+  'radius',
   'background',
   'foreground',
   'card',
-  'muted',
-  'muted-foreground',
-  'border',
-  'input',
+  'card-foreground',
+  'popover',
+  'overlay',
+  'popover-foreground',
   'primary',
   'primary-foreground',
+  'secondary',
+  'secondary-foreground',
+  'muted',
+  'muted-foreground',
+  'accent',
+  'accent-foreground',
   'destructive',
-  'radius',
+  'destructive-foreground',
+  'success',
+  'success-foreground',
+  'warning',
+  'warning-foreground',
+  'info',
+  'info-foreground',
+  'border',
+  'input',
+  'ring',
+  'verified',
+  'brand-from',
+  'brand-to',
 ] as const;
 
 /**

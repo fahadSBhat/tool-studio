@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { BRIDGE_SOURCE, buildSandboxDocument } from '../sandbox.document';
-import { SANDBOX_CSP, SANDBOX_FLAGS } from '../tool-sandbox.constants';
+import { SANDBOX_CSP, SANDBOX_FLAGS, THEME_VARIABLES } from '../tool-sandbox.constants';
 
 const build = (compiled = 'window.__tool={default:function(){}};') =>
   buildSandboxDocument({ runtime: 'window.React={};', compiled, themeCss: '--background:white;' });
@@ -51,6 +53,40 @@ describe('sandbox document', () => {
 
   it('puts the theme variables in the page', () => {
     expect(build()).toContain(':root{color-scheme:light dark;--background:white;}');
+  });
+
+  it('turns on the dark: classes only in dark mode', () => {
+    const input = { runtime: 'r', compiled: 'c', themeCss: '' };
+
+    expect(buildSandboxDocument({ ...input, dark: true })).toContain('<html class="dark">');
+    expect(buildSandboxDocument(input)).toContain('<html>');
+  });
+
+  it("keeps the page's own defaults below every Tailwind layer, so classes win", () => {
+    const html = build();
+
+    expect(html).toContain('@layer host,theme,base,components,utilities;');
+    expect(html).toMatch(/@layer host\{[\s\S]*box-sizing:border-box[\s\S]*\}/);
+    const css = /<style>([\s\S]*?)<\/style>/.exec(html)?.[1] ?? '';
+    expect(css.replace(/@layer host\{[\s\S]*\n\}/, '')).not.toMatch(/box-sizing|outline/);
+  });
+
+  it('lets a Tailwind tool paint the whole page, and leaves older tools their padding', () => {
+    const html = build();
+
+    expect(html).toContain('html:has(style[data-tool-css]) body{padding:0}');
+    expect(html).toMatch(/body\{font-family[^}]*padding:16px/);
+  });
+
+  it('copies every variable the UI kit theme defines, and no others', () => {
+    const global = readFileSync(
+      join(process.cwd(), '..', '..', 'packages', 'iris', 'src', 'styles', 'global.css'),
+      'utf8',
+    );
+    const root = /:root\s*\{([\s\S]*?)\n\}/.exec(global)?.[1] ?? '';
+    const defined = [...root.matchAll(/--([a-z-]+)\s*:/g)].map((match) => match[1]);
+
+    expect([...THEME_VARIABLES].sort()).toEqual([...defined].sort());
   });
 
   it('exposes only save, list and remove, and freezes them', () => {
