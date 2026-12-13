@@ -25,9 +25,3 @@ export const BUILD_STEPS = [
 ] as const;
 
 export const STEP_SECONDS = { planner: 3, executor: 5 } as const;
-
-export const STAGE_DELAY_MS = {
-  planning: 3200,
-  replanning: 2400,
-  building: 6000,
-} as const;

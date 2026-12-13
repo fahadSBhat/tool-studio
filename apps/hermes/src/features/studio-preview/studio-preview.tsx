@@ -4,6 +4,7 @@ import { cn } from '@studio/iris/lib/utils';
 import { useEffect, useState } from 'react';
 
 import { ToolRenderer } from '@/features/tool-renderer';
+import { ToolSandbox } from '@/features/tool-sandbox';
 import type { Device, FlowStage, Version } from '@/types/studio';
 
 import { BrowserChrome, PreviewEmpty, PreviewLoading } from './studio-preview.components';
@@ -61,8 +62,15 @@ export const StudioPreview = ({
             onReload={() => setReloading(Boolean(version))}
           />
           <div className="relative min-h-0 flex-1">
-            {version ? (
+            {version?.kind === 'SPEC' ? (
               <ToolRenderer key={version.number} spec={version.spec} toolId={toolId} />
+            ) : version ? (
+              <ToolSandbox
+                key={version.number}
+                compiled={version.compiled}
+                toolId={toolId}
+                title={version.plan.title}
+              />
             ) : (
               <PreviewEmpty />
             )}

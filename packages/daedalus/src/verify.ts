@@ -232,13 +232,18 @@ export function capabilityManifest(): Record<string, unknown> {
     fieldTypes: ['number', 'range', 'select', 'toggle', 'text'],
     functions: ['min', 'max', 'round', 'floor', 'ceil', 'abs', 'pow', 'sqrt', 'log', 'exp', 'iif'],
     operators: ['+', '-', '*', '/', '%', '<', '<=', '>', '>=', '==', '!=', '&&', '||', '!'],
+    saving: [
+      'Each time the person presses Save (or automatically), the current inputs, the calculated results and a few extra note fields are saved as one record with their name.',
+      'The tool shows that person’s saved records as a list, so logs and trackers (workouts, expenses, readings, measurements) ARE possible: one entry per Save.',
+      'A saved record is a single row of fields: no nested items, no editing of old entries, no sharing between people.',
+    ],
     cannot: [
-      'strings in formulas',
-      'dates',
-      'lists or tables',
-      'charts',
-      'network access',
-      'custom layouts',
+      'strings or text calculations in formulas',
+      'dates or times as values',
+      'charts or graphs',
+      'a list of items inside one record (a to-do list with many items, an invoice with many lines)',
+      'network access, files, PDFs or documents',
+      'web pages, games or custom layouts',
     ],
   };
 }

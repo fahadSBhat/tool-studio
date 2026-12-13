@@ -1,4 +1,4 @@
-import { TEMPLATES } from '@studio/daedalus';
+import { EXAMPLE_SPECS } from '@studio/daedalus';
 import { QueryClient, QueryClientProvider } from '@studio/hephaestus/query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -14,7 +14,7 @@ vi.mock('@/features/studio/studio.services', () => ({
   deleteRecord: vi.fn(),
 }));
 
-const spec = (id: string) => TEMPLATES.find((template) => template.id === id)!.spec;
+const spec = (id: string) => EXAMPLE_SPECS.find((entry) => entry.id === id)!.spec;
 
 const wrap = (node: ReactNode) => (
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>

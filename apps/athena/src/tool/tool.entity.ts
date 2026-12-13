@@ -60,6 +60,9 @@ export const toolVersions = pgTable(
     kind: toolVersionKind('kind').notNull(),
     spec: jsonb('spec'),
     source: text('source'),
+    /** CODE versions only: the compiled script and the manifest (title, saved-data shape) that go with source. */
+    compiled: text('compiled'),
+    manifest: jsonb('manifest'),
     prompt: text('prompt').notNull(),
     changeSummary: varchar('change_summary', { length: 300 }),
     restoredFrom: integer('restored_from'),

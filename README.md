@@ -2,11 +2,8 @@
 
 Describe a small tool in plain English and get a working, shareable one: calculators, planners, checklists, trackers.
 
-> **Status: early.** The monorepo, the Docker dev stack, authentication and **tool creation from templates** are built
-> and tested: a prompt becomes a verified spec saved in Postgres, with immutable versions, restore, and saved results
-> that carry the author's name. In the studio, the planner and questions are still **simulated**, and the generator
-> matches six built-in templates (loan, investment, tip split, BMI, discount and tax, savings goal). The Gemini agent
-> (LangGraph) that builds custom tools, and the sandboxed code tier, are designed in
+> **Status: early.** The monorepo, the Docker dev stack, authentication and **tool creation by a LangGraph agent on Gemini** are built
+> and tested: a prompt is planned (with questions only when needed), built as a spec, checked by a verifier and repaired if it fails, then saved in Postgres with immutable versions, restore, and saved results that carry the author's name. It needs a Gemini key and model ids (see `apps/athena/.env.example`). The sandboxed code tier for things a spec cannot express, streaming of agent progress, and sharing are designed in
 > [docs/architecture.md](docs/architecture.md) and [docs/plan.md](docs/plan.md) but not built yet.
 
 ## What works today
@@ -27,7 +24,7 @@ Describe a small tool in plain English and get a working, shareable one: calcula
 | API      | NestJS 12 on Fastify, Drizzle ORM, PostgreSQL 17, Redis, BullMQ, argon2, Zod       |
 | Web      | Next.js (App Router), React 19, Tailwind CSS 4, shadcn/ui, TanStack Query, Zustand |
 | Tooling  | TypeScript, ESLint, Prettier, Vitest, Docker Compose, GitHub Actions               |
-| Planned  | LangGraph.js with Gemini, esbuild and a sandboxed iframe for the code tier         |
+| Planned  | esbuild and a sandboxed iframe for the code tier, streaming agent progress         |
 
 ## Quick start
 
