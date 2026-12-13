@@ -16,6 +16,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { and, count, desc, eq, isNull, ne } from 'drizzle-orm';
+import { AgentService } from '../agent/agent.service';
 import { DatabaseService } from '../database/database.service';
 import { handleDatabaseError } from '../exceptions';
 import type { AuthUser } from '../user/user.types';
@@ -24,28 +25,50 @@ import {
   MAX_TOOLS_GUEST,
   MAX_TOOLS_MEMBER,
 } from './tool.constants';
-import type { CreateRecordDto, ListRecordsQuery } from './tool.dto';
+import type { CreateRecordDto, ListRecordsQuery, PlanToolDto, BuildToolDto } from './tool.dto';
 import { toolRecords, toolVersions, tools } from './tool.entity';
 import type { Tool, ToolVersion } from './tool.entity';
-import { TemplateGenerator, authorNameOf, diffSummary } from './tool.utility';
-import type { ToolGenerator } from './tool.utility';
-
-const NO_MATCH =
-  'No template matches that request yet. Try a loan, investment, tip split, BMI, discount or savings-goal tool, or connect Gemini to build custom tools.';
+import { authorNameOf, diffSummary } from './tool.utility';
 
 @Injectable()
 export class ToolService {
   private readonly logger = new Logger(ToolService.name);
-  private readonly generator: ToolGenerator = new TemplateGenerator();
 
-  constructor(private readonly database: DatabaseService) {}
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly agent: AgentService,
+  ) {}
 
-  async create(user: AuthUser, prompt: string) {
+  /** Intake and plan: returns questions, an unsupported message, or the plan to approve. */
+  async plan(user: AuthUser, dto: PlanToolDto) {
+    try {
+      const base = dto.toolId ? await this.latestSpec(user, dto.toolId) : null;
+      const { outcome, trace } = await this.agent.plan({
+        prompt: dto.prompt,
+        answers: dto.answers,
+        base,
+      });
+      return { ...outcome, trace };
+    } catch (error) {
+      return handleDatabaseError(error, this.logger, 'tool.plan');
+    }
+  }
+
+  async create(user: AuthUser, dto: BuildToolDto) {
     try {
       await this.assertUnderToolLimit(user);
-      const generated = await this.generator.generate(prompt);
-      if (!generated) throw new UnprocessableEntityException(NO_MATCH);
-      const { spec } = generated;
+      const { spec, repairs } = await this.agent.build({
+        prompt: dto.prompt,
+        answers: dto.answers,
+        plan: dto.plan ?? null,
+        base: null,
+      });
+      const generated = {
+        spec,
+        generator: 'gemini',
+        summary: (dto.plan?.summary ?? 'First version').slice(0, 300),
+      };
+      this.logger.log(`tool created with ${repairs} repair(s)`);
       return await this.database.db.transaction(async (tx) => {
         const [tool] = await tx
           .insert(tools)
@@ -67,7 +90,7 @@ export class ToolService {
             number: 1,
             kind: 'SPEC',
             spec,
-            prompt,
+            prompt: dto.prompt,
             changeSummary: generated.summary,
             generator: generated.generator,
             createdBy: user.id,
@@ -162,18 +185,23 @@ export class ToolService {
     }
   }
 
-  async refine(user: AuthUser, id: string, prompt: string) {
+  async refine(user: AuthUser, id: string, dto: BuildToolDto) {
     try {
       const tool = await this.ownedTool(user, id);
       const current = await this.versionOf(id, tool.latestVersion);
-      const generated = await this.generator.generate(prompt);
-      if (!generated) throw new UnprocessableEntityException(NO_MATCH);
+      const base = current.spec as ToolSpec | null;
+      const { spec } = await this.agent.build({
+        prompt: dto.prompt,
+        answers: dto.answers,
+        plan: dto.plan ?? null,
+        base,
+      });
       return await this.appendVersion(user, tool, {
         kind: 'SPEC',
-        spec: generated.spec,
-        prompt,
-        summary: diffSummary(current.spec as ToolSpec | null, generated.spec),
-        generator: generated.generator,
+        spec,
+        prompt: dto.prompt,
+        summary: diffSummary(base, spec),
+        generator: 'gemini',
       });
     } catch (error) {
       return handleDatabaseError(error, this.logger, 'tool.refine');
@@ -314,6 +342,12 @@ export class ToolService {
       .limit(1);
     if (!tool) throw new NotFoundException('Tool not found');
     return tool;
+  }
+
+  private async latestSpec(user: AuthUser, id: string): Promise<ToolSpec | null> {
+    const tool = await this.ownedTool(user, id);
+    const version = await this.versionOf(id, tool.latestVersion);
+    return version.spec as ToolSpec | null;
   }
 
   private async versionOf(toolId: string, number: number): Promise<ToolVersion> {

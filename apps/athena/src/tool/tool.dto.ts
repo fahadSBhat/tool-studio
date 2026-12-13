@@ -1,13 +1,24 @@
 import { z } from 'zod';
+import { answersSchema, planSchema } from '../agent/agent.schemas';
 import { MAX_PROMPT_LENGTH } from './tool.constants';
 
-export const createToolSchema = z.strictObject({
-  prompt: z.string().trim().min(3).max(MAX_PROMPT_LENGTH),
-});
-export type CreateToolDto = z.output<typeof createToolSchema>;
+const prompt = z.string().trim().min(3).max(MAX_PROMPT_LENGTH);
 
-export const refineToolSchema = createToolSchema;
-export type RefineToolDto = CreateToolDto;
+/** Asks the planner for questions or a plan. 	oolId makes it a change to an existing tool. */
+export const planToolSchema = z.strictObject({
+  prompt,
+  answers: answersSchema,
+  toolId: z.uuid().optional(),
+});
+export type PlanToolDto = z.output<typeof planToolSchema>;
+
+/** Builds (create) or changes (refine) a tool from the prompt, the answers and the approved plan. */
+export const buildToolSchema = z.strictObject({
+  prompt,
+  answers: answersSchema,
+  plan: planSchema.optional(),
+});
+export type BuildToolDto = z.output<typeof buildToolSchema>;
 
 export const renameToolSchema = z.strictObject({
   title: z.string().trim().min(1).max(120),

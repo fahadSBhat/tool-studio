@@ -1,20 +1,41 @@
 import { z } from 'zod';
 
-import { toolRecordListSchema, toolRecordSchema, toolWithVersionSchema } from '@/schemas/tool';
+import {
+  planOutcomeSchema,
+  toolRecordListSchema,
+  toolRecordSchema,
+  toolWithVersionSchema,
+} from '@/schemas/tool';
 import { http } from '@/services/http';
+import type { Answer, Plan } from '@/types/studio';
 
 import { API_ENDPOINTS } from './studio.constants';
 
-export const createTool = (prompt: string) =>
-  http.post({ url: API_ENDPOINTS.TOOLS, data: { prompt }, responseSchema: toolWithVersionSchema });
-
-export const refineTool = (toolId: string, prompt: string) =>
+export const planTool = (prompt: string, answers: Answer[], toolId: string | null) =>
   http.post({
-    url: `${API_ENDPOINTS.TOOLS}/${toolId}/refine`,
-    data: { prompt },
+    url: `${API_ENDPOINTS.TOOLS}/plan`,
+    data: { prompt, answers, ...(toolId ? { toolId } : {}) },
+    responseSchema: planOutcomeSchema,
+  });
+
+export const createTool = (prompt: string, answers: Answer[], plan: Plan | undefined) =>
+  http.post({
+    url: API_ENDPOINTS.TOOLS,
+    data: { prompt, answers, plan },
     responseSchema: toolWithVersionSchema,
   });
 
+export const refineTool = (
+  toolId: string,
+  prompt: string,
+  answers: Answer[],
+  plan: Plan | undefined,
+) =>
+  http.post({
+    url: `${API_ENDPOINTS.TOOLS}/${toolId}/refine`,
+    data: { prompt, answers, plan },
+    responseSchema: toolWithVersionSchema,
+  });
 export const restoreVersion = (toolId: string, number: number) =>
   http.post({
     url: `${API_ENDPOINTS.TOOLS}/${toolId}/versions/${number}/restore`,

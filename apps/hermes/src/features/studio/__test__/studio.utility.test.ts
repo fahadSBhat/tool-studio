@@ -1,11 +1,11 @@
-import { TEMPLATES } from '@studio/daedalus';
+import { EXAMPLE_SPECS } from '@studio/daedalus';
 import { describe, expect, it } from 'vitest';
 
 import { toolWithVersionSchema } from '@/schemas/tool';
 
 import { errorText, planFromSpec, versionFromApi } from '../studio.utility';
 
-const spec = TEMPLATES[0]!.spec;
+const spec = EXAMPLE_SPECS[0]!.spec;
 
 const apiResult = (restoredFrom: number | null) =>
   toolWithVersionSchema.parse({

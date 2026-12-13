@@ -16,7 +16,7 @@ import {
 } from '@studio/nike';
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
 
-import { SUGGESTIONS } from '@/features/studio/studio.demo';
+import { SUGGESTIONS } from '@/features/studio/studio.suggestions';
 import type { Answer, Plan, Question, Version } from '@/types/studio';
 
 import { CHAT_TEXT, COMPOSER_MAX_LENGTH } from './studio-chat.constants';

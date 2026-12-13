@@ -1,8 +1,7 @@
 import type { StoreConfig, ToolSpec } from './spec.ts';
 
-interface Template {
+interface ExampleSpec {
   id: string;
-  keywords: string[];
   spec: ToolSpec;
 }
 
@@ -14,10 +13,10 @@ const store = (collection: string, label: string): StoreConfig => ({
   extra: [{ key: 'note', type: 'text', label: 'Note', default: '', maxLength: 120 }],
 });
 
-export const TEMPLATES: Template[] = [
+/** Verified golden specs: fixtures for tests and the worked example shown to the model. Not a generator. */
+export const EXAMPLE_SPECS: ExampleSpec[] = [
   {
     id: 'loan-emi',
-    keywords: ['loan', 'emi', 'mortgage', 'installment', 'instalment'],
     spec: {
       v: 1,
       title: 'Loan EMI calculator',
@@ -76,7 +75,6 @@ export const TEMPLATES: Template[] = [
   },
   {
     id: 'investment-growth',
-    keywords: ['invest', 'compound', 'sip', 'growth', 'returns', 'interest'],
     spec: {
       v: 1,
       title: 'Investment growth calculator',
@@ -137,7 +135,6 @@ export const TEMPLATES: Template[] = [
   },
   {
     id: 'tip-split',
-    keywords: ['tip', 'split', 'bill', 'restaurant', 'dinner'],
     spec: {
       v: 1,
       title: 'Tip and bill splitter',
@@ -184,7 +181,6 @@ export const TEMPLATES: Template[] = [
   },
   {
     id: 'bmi',
-    keywords: ['bmi', 'weight', 'height', 'body mass'],
     spec: {
       v: 1,
       title: 'BMI calculator',
@@ -228,7 +224,6 @@ export const TEMPLATES: Template[] = [
   },
   {
     id: 'discount-tax',
-    keywords: ['discount', 'sale', 'tax', 'gst', 'vat', 'price'],
     spec: {
       v: 1,
       title: 'Discount and tax calculator',
@@ -285,7 +280,6 @@ export const TEMPLATES: Template[] = [
   },
   {
     id: 'savings-goal',
-    keywords: ['goal', 'save', 'saving', 'savings', 'target'],
     spec: {
       v: 1,
       title: 'Savings goal planner',
@@ -346,17 +340,3 @@ export const TEMPLATES: Template[] = [
     },
   },
 ];
-
-export function matchTemplate(prompt: string): Template | null {
-  const text = prompt.toLowerCase();
-  let best: Template | null = null;
-  let bestScore = 0;
-  for (const t of TEMPLATES) {
-    const score = t.keywords.filter((k) => new RegExp(`\\b${k}`).test(text)).length;
-    if (score > bestScore) {
-      best = t;
-      bestScore = score;
-    }
-  }
-  return best;
-}

@@ -16,3 +16,6 @@ Append-only. Entries live in `docs/decisions/<module>.md`, numbered globally and
 | 010 | tools   | Versions are immutable, enforced by a database trigger                 | 2026-12-13 |
 | 011 | tools   | Saved results are recomputed server-side with an author name snapshot  | 2026-12-13 |
 | 012 | tools   | Template generator first; Gemini agent behind the same interface       | 2026-12-13 |
+| 013 | tools   | Tool agent is two LangGraph graphs; template generator removed         | 2026-12-13 |
+| 014 | tools   | Gemini model ids in `infra_settings`, key in the environment           | 2026-12-13 |
+| 015 | tools   | Planner states what saving means and prefers simpler builds            | 2026-12-13 |

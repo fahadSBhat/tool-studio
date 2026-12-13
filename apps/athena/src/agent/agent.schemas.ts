@@ -1,0 +1,42 @@
+import { z } from 'zod';
+import { MAX_ANSWER_LENGTH, MAX_ANSWERS, MAX_QUESTIONS } from './agent.constants';
+
+export const answerSchema = z.strictObject({
+  question: z.string().trim().min(1).max(300),
+  answer: z.string().trim().min(1).max(MAX_ANSWER_LENGTH),
+});
+export type Answer = z.output<typeof answerSchema>;
+export const answersSchema = z.array(answerSchema).max(MAX_ANSWERS).default([]);
+
+export const questionSchema = z.object({
+  id: z.string().min(1).max(40),
+  question: z.string().min(1).max(200),
+  options: z.array(z.string().min(1).max(60)).max(5).default([]),
+});
+export type Question = z.output<typeof questionSchema>;
+
+/** What the intake step returns. `fit` is decided by the model but checked against the capability list. */
+export const intakeSchema = z.object({
+  understood: z.string().max(400),
+  fit: z.enum(['spec', 'unsupported']),
+  reason: z.string().max(300).default(''),
+  questions: z.array(questionSchema).max(MAX_QUESTIONS).default([]),
+});
+export type Intake = z.output<typeof intakeSchema>;
+
+/** Shown on the plan card. Mirrors the web app's `Plan` type. */
+export const planSchema = z.object({
+  title: z.string().min(1).max(120),
+  summary: z.string().min(1).max(400),
+  features: z.array(z.string().max(120)).max(8).default([]),
+  fields: z.array(z.string().max(80)).max(20).default([]),
+  layout: z.string().max(80).default('Form with a result panel'),
+  assumptions: z.array(z.string().max(200)).max(6).default([]),
+  outOfScope: z.array(z.string().max(200)).max(6).default([]),
+});
+export type Plan = z.output<typeof planSchema>;
+
+export type PlanOutcome =
+  | { status: 'questions'; questions: Question[] }
+  | { status: 'plan'; plan: Plan }
+  | { status: 'unsupported'; message: string };

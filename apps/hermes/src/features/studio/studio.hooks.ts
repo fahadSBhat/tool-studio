@@ -4,9 +4,7 @@ import { useEffect, useReducer } from 'react';
 
 import type { Answer } from '@/types/studio';
 
-import { STAGE_DELAY_MS } from './studio.constants';
-import { buildDemoPlan, buildDemoQuestions } from './studio.demo';
-import { createTool, refineTool, restoreVersion } from './studio.services';
+import { createTool, planTool, refineTool, restoreVersion } from './studio.services';
 import { initialStudioState, studioReducer } from './studio.state';
 import { errorText, versionFromApi } from './studio.utility';
 
@@ -15,7 +13,6 @@ export const useStudioFlow = () => {
   const stage = state.flow?.stage;
   const prompt = state.flow?.prompt;
   const answers = state.flow?.answers;
-  const asked = (answers?.length ?? 0) > 0;
   const { reviewPlan } = state;
 
   useEffect(() => {
@@ -24,26 +21,36 @@ export const useStudioFlow = () => {
     return () => clearInterval(interval);
   }, [stage]);
 
+  const { toolId } = state;
   useEffect(() => {
     if (stage !== 'planning' || !prompt) return;
-    const delay = asked ? STAGE_DELAY_MS.replanning : STAGE_DELAY_MS.planning;
-    const timeout = setTimeout(() => {
-      if (asked) return dispatch({ type: 'planned', plan: buildDemoPlan(prompt, answers ?? []) });
-      return dispatch({ type: 'asked', questions: buildDemoQuestions() });
-    }, delay);
-    return () => clearTimeout(timeout);
-  }, [stage, prompt, asked, answers]);
-
+    let cancelled = false;
+    planTool(prompt, answers ?? [], toolId)
+      .then((outcome) => {
+        if (cancelled) return;
+        if (outcome.status === 'questions')
+          return dispatch({ type: 'asked', questions: outcome.questions });
+        if (outcome.status === 'plan') return dispatch({ type: 'planned', plan: outcome.plan });
+        return dispatch({ type: 'failed', message: outcome.message });
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) dispatch({ type: 'failed', message: errorText(error) });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [stage, prompt, answers, toolId]);
   useEffect(() => {
     if (stage !== 'review' || reviewPlan) return;
     dispatch({ type: 'approved' });
   }, [stage, reviewPlan]);
 
-  const { toolId } = state;
+  const plan = state.flow?.plan;
   useEffect(() => {
     if (stage !== 'building' || !prompt) return;
     let cancelled = false;
-    const run = toolId ? refineTool(toolId, prompt) : createTool(prompt);
+    const given = answers ?? [];
+    const run = toolId ? refineTool(toolId, prompt, given, plan) : createTool(prompt, given, plan);
     run
       .then((result) => {
         if (cancelled) return;
@@ -56,7 +63,7 @@ export const useStudioFlow = () => {
     return () => {
       cancelled = true;
     };
-  }, [stage, prompt, toolId]);
+  }, [stage, prompt, answers, plan, toolId]);
 
   const answer = (entries: Answer[]) => dispatch({ type: 'answered', answers: entries });
 
