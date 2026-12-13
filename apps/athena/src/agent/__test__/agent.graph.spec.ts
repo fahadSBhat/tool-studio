@@ -164,6 +164,28 @@ describe('plan graph', () => {
     expect(style?.options[0]).toMatch(/^Modern — /);
   });
 
+  it('asks like a new tool when a change is really a different tool, but not for a small tweak', async () => {
+    const base = { title: 'Landing page', summary: 's', source: 'x', tier: 'CODE' } as never;
+    const rewrite = fakeModel([{ understood: 'x', fit: 'code', scope: 'rewrite', questions: [] }]);
+    const small = fakeModel([
+      { understood: 'x', fit: 'code', scope: 'small', questions: [] },
+      planReply,
+    ]);
+
+    const a = await planRun(rewrite.call, {
+      prompt: 'make me a project planner',
+      answers: [],
+      base,
+    });
+    const b = await planRun(small.call, { prompt: 'make the button bigger', answers: [], base });
+
+    expect(a.outcome.status).toBe('questions');
+    expect(
+      a.outcome.status === 'questions' && a.outcome.questions.some((q) => q.id === 'style'),
+    ).toBe(true);
+    expect(b.outcome.status).toBe('plan');
+  });
+
   it('does not ask for a style the user already named, or for a form tool', async () => {
     const named = fakeModel([{ understood: 'x', fit: 'code', questions: [] }, planReply]);
     const form = fakeModel([{ understood: 'x', fit: 'spec', questions: [] }, planReply]);

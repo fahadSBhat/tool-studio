@@ -22,6 +22,8 @@ export const intakeSchema = z.object({
   fit: z.enum(['spec', 'code', 'unsupported', 'chat']),
   // For "unsupported" a short explanation; for "chat" the whole answer to the user.
   reason: z.string().max(1200).default(''),
+  // Only for a change to an existing tool: "rewrite" when the request is really a different tool or a redesign.
+  scope: z.enum(['small', 'rewrite']).default('small'),
   questions: z.array(questionSchema).max(MAX_QUESTIONS).default([]),
 });
 export type Intake = z.output<typeof intakeSchema>;

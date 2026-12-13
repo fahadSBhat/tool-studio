@@ -103,7 +103,8 @@ export const createPlanGraph = (call: JsonCaller) =>
         ? []
         : intake.questions.filter((entry) => !asked.has(entry.question.trim().toLowerCase()));
       // Anything with its own interface gets a visual style choice, unless the user already named one.
-      if (intake.fit === 'code' && !state.base && state.answers.length === 0) {
+      const fresh = !state.base || intake.scope === 'rewrite';
+      if (intake.fit === 'code' && fresh && state.answers.length === 0) {
         const named = STYLE_PRESETS.some((preset) =>
           state.prompt.toLowerCase().includes(preset.name.toLowerCase()),
         );
